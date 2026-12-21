@@ -123,8 +123,12 @@ own eq. 8 matrix and eq. 12 formula; the verified Schur value is
   [`docs/analysis-v2-validation.md`](docs/analysis-v2-validation.md).
   Next attempt needs a stabler state construction, more frames, or
   different features — see the v2 section above.
-- **v3:** policy-level view (Markov over windows) — our labelled
-  extension of the Trace Whitepaper; Hoffman's "duration-resolved"
-  variant is not public and is not claimed here.
+- **v3 (re-plan, pre-registered):** shared-codebook collective states —
+  one codebook learned from all 7,614 pooled frames instead of per-bot
+  refits, parameters frozen before analysis:
+  [`docs/superpowers/plans/2026-12-21-v3-shared-codebook.md`](docs/superpowers/plans/2026-12-21-v3-shared-codebook.md).
+- **Policy-level view** (Markov over windows) — our labelled extension
+  of the Trace Whitepaper; Hoffman's "duration-resolved" variant is
+  not public and is not claimed here.
 
 See `RESEARCH.md` for sources and validation gates.
