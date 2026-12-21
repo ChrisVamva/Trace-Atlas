@@ -59,7 +59,10 @@ collective features, instead of per-bot refits — parameters frozen at
 commit `b935717` before any v3 analysis, gates unchanged, nothing tuned
 to pass. It also fails, so per the plan's decision rule Tasks 3–4
 (fingerprints/Gate G-B, datasets/UI) were cancelled and this is a
-recorded negative result, not a shipped view.
+recorded negative result, not a shipped view. The shared codebook
+and its standardisation were fit on all frames (including halves
+later used for fingerprints), with Gate G-A bounding this by
+refitting on half-1 only.
 
 - **Gate G-A fails** (shared codebook reproducibility, ARI ≥ 0.80
   required): pooled half-1 frames refit a codebook B; pooled half-2

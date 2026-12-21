@@ -310,8 +310,8 @@ not changed afterwards. Numbers below are taken verbatim from
   promoted `lump_kernel`.
 - Task 2 — pooled codebook + Gates G-A and G-C
   (`docs/analysis-v3.md`): 28/28 bots, 7,614 pooled frames (denominator
-  pinned at 28; bot-level errors, if any, recorded in the analysis
-  doc's per-bot table). Pooled lag-5 transitions counted within each
+  pinned at 28; no bot-level errors occurred, denominator stayed
+  28/28). Pooled lag-5 transitions counted within each
   bot only and summed over bots; macrostates from `macrostates(P_pool, 3)`,
   seed 0.
 - Tasks 3–4 were cancelled per the plan's decision rule (any Task 2
