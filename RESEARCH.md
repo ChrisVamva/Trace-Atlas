@@ -218,3 +218,77 @@ server). Cytoscape.js is the fallback if compound nesting wins in the spike.
   (diagonal 0.79–0.92) and near-identical across bots — dominated by
   frame-to-frame autocorrelation. The neighbourhood/classifier
   question needs v2 collective microstates and/or larger lag times.
+
+## 10. v2 status (negative result: Gates G1 and G3 fail)
+
+Plan: `docs/superpowers/plans/2026-12-21-v2-neighbourhoods.md`.
+Tasks 1–4 were executed; Tasks 5–6 (v2 datasets/UI) were skipped per
+plan because Gate G3 failed. All numbers below are taken verbatim from
+the two analysis documents; no threshold was tuned after seeing results.
+
+### What was built
+
+- Task 1 — lag diagnostic (`docs/analysis-lag-sweep.md`): per bot,
+  pooled tertile-band kernels at τ = 1, 2, 5, 10, 20, 40; cross-bot vs
+  within-bot split-half L1 distances.
+- Task 2 — invariant collective per-frame features (`frame_features`).
+- Task 3 — microstates: standardised invariant features → seeded
+  k-means (k = 4, seed 0) → lagged microstate kernel at τ.
+- Task 4 — macrostates + validation (`docs/analysis-v2-validation.md`):
+  spectral lumping of P(τ) into 2 macrostates, Chapman–Kolmogorov error
+  at micro and macro level, split-half macrostate ARI.
+
+Parameters fixed before the Task 4 run: invariant features (Gate G2
+decision), k = 4, seed 0, τ = 5 (smallest lag in the plan diagnostic's
+peak cross-bot window, 5–10, avoiding lag-1 autocorrelation dominance
+while 2τ = 10 stays estimable on the shortest recording — 156 frames).
+
+### Gate G1 — fail at every lag
+
+Criterion: median cross-bot distance ≥ 2× median split-half distance.
+
+| τ | mean diagonal | cross-bot median | split-half median | ratio |
+|---|---|---|---|---|
+| 1 | 0.8682 | 0.0867 | 0.0690 | 1.26 |
+| 2 | 0.7402 | 0.1601 | 0.1342 | 1.19 |
+| 5 | 0.5472 | 0.2426 | 0.2554 | 0.95 |
+| 10 | 0.4557 | 0.2399 | 0.3191 | 0.75 |
+| 20 | 0.3957 | 0.2226 | 0.3527 | 0.63 |
+| 40 | 0.3566 | 0.2152 | 0.3706 | 0.58 |
+
+No τ meets the criterion: mode-A fingerprints at these lags are
+indistinguishable from within-bot noise. Per plan this made collective
+mode (Task 2 onward) mandatory rather than optional.
+
+### Gate G3 — fail (2/28, majority ≥ 15 required)
+
+Criterion at τ = 5: majority (≥ 15 of 28) of bots with macro
+(coarse-grained) CK < 0.15 **and** split-half macro ARI ≥ 0.6.
+
+- Both criteria: **2/28** (majority ≥ 15 required) — FAIL.
+- Macro CK < 0.15: 11/28, median 0.1412.
+- Split-half macro ARI ≥ 0.6: 2/28, median 0.0595.
+- Micro CK < 0.15: 0/28, median 0.4271 (context; the gate uses macro).
+- 7 bots errored on transient states — a microstate with no outgoing
+  lag-5 pairs, or a macrostate of zero stationary mass — and are
+  counted as failures. Among the 21 computed bots the tally is 2/21,
+  so excluding errors does not change the verdict.
+
+Reading: the macro CK criterion alone is borderline-passable for a
+minority (11/28, median just under threshold), but the macrostates do
+not reproduce across split halves of the same recording (median ARI
+0.0595, essentially chance), so the "neighbourhoods" are not stable
+objects on this data. Per plan: stop, publish the negative result,
+do not build Tasks 5–6.
+
+### What would need to change
+
+- A stabler state construction: split-half ARI near 0 means the
+  feature/clustering pipeline, not the CK test, is the binding failure.
+- More frames per bot: 156–288 frames is thin for estimating a 4-state
+  kernel at τ = 5 and checking it at 2τ = 10.
+- Different features: the invariant collective set (Gate G2 choice) is
+  the only feature mode validated at G3; alternatives would be a new
+  pre-registered run, not a post-hoc substitution.
+- A longer or differently-sampled recording would also revisit G1,
+  where no lag separated bots from within-bot noise at these lengths.

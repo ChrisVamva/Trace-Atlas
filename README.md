@@ -20,6 +20,37 @@ pooled lag-1 band kernels are very sticky (diagonal 0.79–0.92), so
 they mostly measure autocorrelation at the recording frame rate;
 collective-state analysis is v2.
 
+## v2 result — negative (Gate G3 fails)
+
+v2 asked whether collective microstates (mode B, `RESEARCH.md` §3) give
+xenobots stable, Markov-valid "neighbourhoods" that the lag-1 pooled band
+kernels cannot. They do not, on this data, at the parameters fixed before
+the run — stated plainly: **Gate G3 fails, and per plan the v2 datasets
+and UI (Tasks 5–6) were not built.**
+
+- **Gate G1 fails at every lag.** Lag-τ pooled band-kernel fingerprints are
+  noise-dominated: the median cross-bot L1 distance never reaches 2× the
+  median within-bot split-half distance (ratios for τ = 1, 2, 5, 10, 20, 40:
+  1.26, 1.19, 0.95, 0.75, 0.63, 0.58). Numbers:
+  [`docs/analysis-lag-sweep.md`](docs/analysis-lag-sweep.md).
+- **Gate G3 fails at τ = 5** (k = 4 seeded microstates on invariant
+  collective features; spectral 2-macrostates; CK = ‖P(τ)² − P(2τ)‖∞):
+  only **2 of 28 bots** satisfy both macro CK < 0.15 and split-half macro
+  ARI ≥ 0.6, against a majority requirement of ≥ 15. Macro CK < 0.15 on
+  11/28 bots (median 0.1412); ARI ≥ 0.6 on 2/28 (median 0.0595); micro
+  CK < 0.15 on 0/28 (median 0.4271). Seven bots errored on transient
+  states (no outgoing lag-5 pairs, or a macrostate of zero stationary
+  mass) and are counted as failures; among the 21 computed bots the tally
+  is 2/21, so the verdict is unchanged. No thresholds were tuned to pass.
+  Numbers: [`docs/analysis-v2-validation.md`](docs/analysis-v2-validation.md).
+- **What would need to change:** a stabler state construction (the
+  split-half ARI median of 0.0595 says the macrostates themselves do not
+  reproduce across halves of the same recording), and/or more frames per
+  bot (series here are 156–288 frames, thin for a 4-state kernel at τ = 5
+  with a 2τ check), and/or different features than the invariant
+  collective set used at Gate G2. Until one of those changes passes G3,
+  v2 stays a recorded negative result, not a shipped view.
+
 ## What it does
 
 - Renders a Markov kernel as an interactive graph (Sigma.js/WebGL):
@@ -79,16 +110,19 @@ own eq. 8 matrix and eq. 12 formula; the verified Schur value is
 
 - ~~**v1:** real xenobot Ca²⁺ series in per-cell band states~~ — done:
   all 28 bots, pooled kernels + per-window delete-hidden counts.
-- **v2:** collective microstates (MSM-style) per bot — the lag-1 band
-  kernels are autocorrelation-dominated, so collective states are
-  needed to ask Levin's neighbourhood question. Plan with measured
-  lag diagnostic and decision gates:
-  [`docs/superpowers/plans/2026-12-21-v2-neighbourhoods.md`](docs/superpowers/plans/2026-12-21-v2-neighbourhoods.md).
-  **Negative result (Task 4):** Gate G3 fails at τ=5 — only 2 of 28
-  bots satisfy both macro CK < 0.15 and split-half macro ARI ≥ 0.6
-  (median macro ARI 0.06; median micro CK 0.43), so per plan the v2
-  datasets/UI were not built. Numbers:
+- ~~**v2:** collective microstates (MSM-style) per bot~~ — attempted,
+  **negative result**: Gate G1 fails at every lag (cross-bot/split-half
+  ratios 0.58–1.26, never ≥ 2×) and Gate G3 fails at τ = 5 (2/28 bots,
+  majority ≥ 15 required, pass both macro CK < 0.15 — median 0.1412,
+  11/28 — and split-half macro ARI ≥ 0.6 — median 0.0595, 2/28; micro
+  CK < 0.15 on 0/28, median 0.4271; 7 bots errored on transient states
+  and count as failures, 2/21 among computed). Per plan, Tasks 5–6
+  (v2 datasets/UI) were skipped. Plan:
+  [`docs/superpowers/plans/2026-12-21-v2-neighbourhoods.md`](docs/superpowers/plans/2026-12-21-v2-neighbourhoods.md);
+  numbers: [`docs/analysis-lag-sweep.md`](docs/analysis-lag-sweep.md),
   [`docs/analysis-v2-validation.md`](docs/analysis-v2-validation.md).
+  Next attempt needs a stabler state construction, more frames, or
+  different features — see the v2 section above.
 - **v3:** policy-level view (Markov over windows) — our labelled
   extension of the Trace Whitepaper; Hoffman's "duration-resolved"
   variant is not public and is not claimed here.
