@@ -177,6 +177,10 @@ own eq. 8 matrix and eq. 12 formula; the verified Schur value is
   — see the v3 section above. Plan:
   [`docs/superpowers/plans/2026-12-21-v3-shared-codebook.md`](docs/superpowers/plans/2026-12-21-v3-shared-codebook.md);
   numbers: [`docs/analysis-v3.md`](docs/analysis-v3.md).
+- **v4 (re-plan, pre-registered):** HMM temporal states — one shared
+  diagonal-Gaussian HMM (4 states, hmmlearn) decoded per bot, instead
+  of per-frame clustering; parameters frozen before analysis:
+  [`docs/superpowers/plans/2026-12-21-v4-hmm-temporal.md`](docs/superpowers/plans/2026-12-21-v4-hmm-temporal.md).
 - **Policy-level view** (Markov over windows) — our labelled extension
   of the Trace Whitepaper; Hoffman's "duration-resolved" variant is
   not public and is not claimed here.
