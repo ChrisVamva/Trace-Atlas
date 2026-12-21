@@ -76,6 +76,15 @@ TAU_FALLBACK = 10
 G_A_THRESHOLD = 0.80
 G_C_THRESHOLD = 0.15
 
+# Frozen roster (pre-registered denominator): a missing .npz is recorded
+# as a bot-level error for that label, never a silently smaller denominator.
+EXPECTED_LABELS = (
+    "01", "02", "03", "04", "05", "06", "07", "08", "09", "10",
+    "11", "12", "13", "14", "16", "17", "18", "19", "20", "21",
+    "22", "24", "26", "27", "29", "30", "31", "32",
+)
+EXPECTED_N_BOTS = len(EXPECTED_LABELS)  # 28
+
 FEATURE_ORDER = (
     "mean_signal",
     "active_fraction",
@@ -100,6 +109,18 @@ def load_bot_features(
         raise SystemExit(f"no raw series under {raw_dir}; run fetch_calcium.py")
     bots: list[dict] = []
     errors: list[dict] = []
+    seen_labels = {
+        p.stem.replace("xenobot_series_", "") for p in files
+    }
+    for label in EXPECTED_LABELS:
+        if label not in seen_labels:
+            errors.append(
+                {
+                    "label": label,
+                    "error": f"FileNotFoundError: xenobot_series_{label}.npz "
+                    f"missing under {raw_dir}",
+                }
+            )
     for path in files:
         label = path.stem.replace("xenobot_series_", "")
         try:
@@ -218,6 +239,11 @@ def run_analysis(raw_dir: Path = RAW_DIR) -> dict:
     """Full Task 2 analysis as a plain dict (no file I/O beyond loading)."""
     bots, errors = load_bot_features(raw_dir)
     n_bots_total = len(bots) + len(errors)
+    if n_bots_total != EXPECTED_N_BOTS:
+        raise ValueError(
+            f"denominator drift: {n_bots_total} bot entr(ies) "
+            f"(bots + errors) vs frozen roster of {EXPECTED_N_BOTS}"
+        )
     codebook = fit_full_codebook(bots)
     labels_by_bot = assign_all_bots(bots, codebook)
     pooled_labels = np.concatenate(labels_by_bot)
