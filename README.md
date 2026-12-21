@@ -79,10 +79,11 @@ own eq. 8 matrix and eq. 12 formula; the verified Schur value is
 
 - ~~**v1:** real xenobot Ca²⁺ series in per-cell band states~~ — done:
   all 28 bots, pooled kernels + per-window delete-hidden counts.
-- **v2:** collective microstates (MSM-style, deeptime) per bot — the
-  lag-1 band kernels are autocorrelation-dominated, so collective
-  states are needed to ask Levin's neighbourhood question — plus
-  "generate walk" sampling and lag-time sensitivity.
+- **v2:** collective microstates (MSM-style) per bot — the lag-1 band
+  kernels are autocorrelation-dominated, so collective states are
+  needed to ask Levin's neighbourhood question. Plan with measured
+  lag diagnostic and decision gates:
+  [`docs/superpowers/plans/2026-12-21-v2-neighbourhoods.md`](docs/superpowers/plans/2026-12-21-v2-neighbourhoods.md).
 - **v3:** policy-level view (Markov over windows) — our labelled
   extension of the Trace Whitepaper; Hoffman's "duration-resolved"
   variant is not public and is not claimed here.
