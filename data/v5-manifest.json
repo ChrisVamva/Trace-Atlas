@@ -1,0 +1,486 @@
+{
+  "generator": "toy-fhn-fallback",
+  "scope_label": "toy generator, not BETSE/biology; synthetic benchmark of construction recovery under known ground truth only",
+  "betse_smoke": {
+    "pinned_commit": "97b2b070e9b4ff8a6b4eecd484c81d3e80c369f7",
+    "pinned_commit_retrieval": "FAILED: git fetch -> 'not our ref 97b2b07...'; GitHub API GET /repos/betsee/betse/commits/97b2b07... -> 422 'No commit found for SHA' (commit absent from upstream betsee/betse)",
+    "head_smoke": "BETSE 1.5.1 (HEAD 4bba0624) installed in a Python 3.11 venv; bundled circle config (betse_test/_data/v0.5.0/yaml) ran headless in 41.74 s for a 1.0 s sim (10 sampled frames), sim file 300,817,739 raw bytes",
+    "production_estimate": "1000 frames/recording = 100x the smoke steps -> ~70 min/recording x 40 recordings ~= 46 h: infeasible",
+    "trigger": "fallback fired automatically per frozen rule: pinned-commit smoke unavailable + production-scale BETSE run infeasible"
+  },
+  "equations": {
+    "grid": 12,
+    "steps": 4000,
+    "dt": 0.1,
+    "record_every": 4,
+    "Icell": "N(0.5, 0.35) per cell, seeded per recording",
+    "acell": "N(0.7, 0.15) per cell, seeded per recording",
+    "noise": "N(0, 0.05*sqrt(dt)) per cell-step, added in dV",
+    "coupling_D": {
+      "control": 0.15,
+      "blocked": 0.015
+    },
+    "seeds": {
+      "control": [
+        1000,
+        1001,
+        1002,
+        1003,
+        1004,
+        1005,
+        1006,
+        1007,
+        1008,
+        1009,
+        1010,
+        1011,
+        1012,
+        1013,
+        1014,
+        1015,
+        1016,
+        1017,
+        1018,
+        1019
+      ],
+      "blocked": [
+        2000,
+        2001,
+        2002,
+        2003,
+        2004,
+        2005,
+        2006,
+        2007,
+        2008,
+        2009,
+        2010,
+        2011,
+        2012,
+        2013,
+        2014,
+        2015,
+        2016,
+        2017,
+        2018,
+        2019
+      ]
+    }
+  },
+  "n_recordings": 40,
+  "frames_per_recording": 1000,
+  "cells_per_recording": 144,
+  "g0": {
+    "definition": "mean over recordings of per-recording mean pairwise correlation of per-cell z-scored traces, per condition; contrast = |control - blocked|",
+    "per_condition_mean_pairwise_corr": {
+      "control": 0.8761389880449082,
+      "blocked": 0.4452076497848966
+    },
+    "contrast": 0.4309313382600116,
+    "threshold": 0.2,
+    "pass": true
+  },
+  "files": [
+    {
+      "file": "control_1000.npz",
+      "condition": "control",
+      "seed": 1000,
+      "shape": [
+        144,
+        1000
+      ],
+      "sha256": "d71b789d3cdca34728cac4e26917954a98e2a7976e3b78a279599dd4bda5ad62"
+    },
+    {
+      "file": "control_1001.npz",
+      "condition": "control",
+      "seed": 1001,
+      "shape": [
+        144,
+        1000
+      ],
+      "sha256": "f036a66d1ac9e8f3dca82e7f903864b0a32b5e4c110b67c472e909477fbc457f"
+    },
+    {
+      "file": "control_1002.npz",
+      "condition": "control",
+      "seed": 1002,
+      "shape": [
+        144,
+        1000
+      ],
+      "sha256": "2a7fe485557ae549ca65446c43c21c21885e87c689751c978afb522db508caf8"
+    },
+    {
+      "file": "control_1003.npz",
+      "condition": "control",
+      "seed": 1003,
+      "shape": [
+        144,
+        1000
+      ],
+      "sha256": "17fdc273c06b9b5277d74393e55d6d09c2a1898b5db2f045aebb68db993ead1f"
+    },
+    {
+      "file": "control_1004.npz",
+      "condition": "control",
+      "seed": 1004,
+      "shape": [
+        144,
+        1000
+      ],
+      "sha256": "b3477f1f6088e3ffdebbde5377535c72039de6cca62dee82e81971f6ab4363ea"
+    },
+    {
+      "file": "control_1005.npz",
+      "condition": "control",
+      "seed": 1005,
+      "shape": [
+        144,
+        1000
+      ],
+      "sha256": "7fa1d039b8771f2ad56b13945a429ad9d0aef41cd308a3ba00392e962449e4f9"
+    },
+    {
+      "file": "control_1006.npz",
+      "condition": "control",
+      "seed": 1006,
+      "shape": [
+        144,
+        1000
+      ],
+      "sha256": "c0de270fea0a9eb69240a547d0b51846e0d21204fb07ffe5e5cefbe933acc3a9"
+    },
+    {
+      "file": "control_1007.npz",
+      "condition": "control",
+      "seed": 1007,
+      "shape": [
+        144,
+        1000
+      ],
+      "sha256": "01832527390fadf6a032dade0bfb4cae08a056f741b9dd1780ae65a3faaa07ff"
+    },
+    {
+      "file": "control_1008.npz",
+      "condition": "control",
+      "seed": 1008,
+      "shape": [
+        144,
+        1000
+      ],
+      "sha256": "9802d20f55a99a692faa1eb1879ba2789be4b299f890e63e76eda73a99b86708"
+    },
+    {
+      "file": "control_1009.npz",
+      "condition": "control",
+      "seed": 1009,
+      "shape": [
+        144,
+        1000
+      ],
+      "sha256": "c380e98846f888ddd96709943afba48705e2aced5332e3f16d6bc47b0396ecf5"
+    },
+    {
+      "file": "control_1010.npz",
+      "condition": "control",
+      "seed": 1010,
+      "shape": [
+        144,
+        1000
+      ],
+      "sha256": "6ca25720ca78adfb7ea445590b5280969e18121a8f51a746159bfa4c984500af"
+    },
+    {
+      "file": "control_1011.npz",
+      "condition": "control",
+      "seed": 1011,
+      "shape": [
+        144,
+        1000
+      ],
+      "sha256": "a30c102024e85bb5ed4be3bfef152d84f7f0b01ed5ec3f909c99820e32220e18"
+    },
+    {
+      "file": "control_1012.npz",
+      "condition": "control",
+      "seed": 1012,
+      "shape": [
+        144,
+        1000
+      ],
+      "sha256": "0732c55832ffd9e36cb722d313bc159d7cb86ee5d35ddbd013edbf06cc63fa64"
+    },
+    {
+      "file": "control_1013.npz",
+      "condition": "control",
+      "seed": 1013,
+      "shape": [
+        144,
+        1000
+      ],
+      "sha256": "711377af2e4b5fdc09e9a1de1218bad3b97efbbc3399399924e1e6b985d9c5bc"
+    },
+    {
+      "file": "control_1014.npz",
+      "condition": "control",
+      "seed": 1014,
+      "shape": [
+        144,
+        1000
+      ],
+      "sha256": "053a318bb6aec6d6727f7956ba4da6783e494acda0bacb123fdd0a1eb9e631d7"
+    },
+    {
+      "file": "control_1015.npz",
+      "condition": "control",
+      "seed": 1015,
+      "shape": [
+        144,
+        1000
+      ],
+      "sha256": "628d705073a4101af2a2130c18a779fb4d229d0f0cab110085f5fece299d0233"
+    },
+    {
+      "file": "control_1016.npz",
+      "condition": "control",
+      "seed": 1016,
+      "shape": [
+        144,
+        1000
+      ],
+      "sha256": "3a5ae8a6d984fd86653921e796a7170d722ceb72da21504d1e91754b0b334dbe"
+    },
+    {
+      "file": "control_1017.npz",
+      "condition": "control",
+      "seed": 1017,
+      "shape": [
+        144,
+        1000
+      ],
+      "sha256": "5ec2dbed939fb9cdfae17cc735c4333c660506e0260197f45c0bdd421b957aa7"
+    },
+    {
+      "file": "control_1018.npz",
+      "condition": "control",
+      "seed": 1018,
+      "shape": [
+        144,
+        1000
+      ],
+      "sha256": "400a930818c285e627ccb726bcbd76ba7656981c812c5ad9ae232a744e319c9b"
+    },
+    {
+      "file": "control_1019.npz",
+      "condition": "control",
+      "seed": 1019,
+      "shape": [
+        144,
+        1000
+      ],
+      "sha256": "bee6b1e1dd610864e6879c19f84423912dd285477544a48d0f9b463ee9c402e8"
+    },
+    {
+      "file": "blocked_2000.npz",
+      "condition": "blocked",
+      "seed": 2000,
+      "shape": [
+        144,
+        1000
+      ],
+      "sha256": "01c42cbf032759613457fe68e9701c414fbb3609412ed7c505ff40d205744ad6"
+    },
+    {
+      "file": "blocked_2001.npz",
+      "condition": "blocked",
+      "seed": 2001,
+      "shape": [
+        144,
+        1000
+      ],
+      "sha256": "fde41ef720c8622cff40eca51b387dc01ae1868ee91dabc171f2f2c35c681661"
+    },
+    {
+      "file": "blocked_2002.npz",
+      "condition": "blocked",
+      "seed": 2002,
+      "shape": [
+        144,
+        1000
+      ],
+      "sha256": "155d2a8a9ef8e5782c78698a406d9fab80b0c98eeb79e004be380a1146ce0599"
+    },
+    {
+      "file": "blocked_2003.npz",
+      "condition": "blocked",
+      "seed": 2003,
+      "shape": [
+        144,
+        1000
+      ],
+      "sha256": "307a245013abc97a0e9cf0bd9e84e8259026e0d72d1d12bdb3ae162b8cefebf6"
+    },
+    {
+      "file": "blocked_2004.npz",
+      "condition": "blocked",
+      "seed": 2004,
+      "shape": [
+        144,
+        1000
+      ],
+      "sha256": "cd2e392ac24d22ceaf4e7a1c3d593f66a8154bf101ce0bf665cc4e22e30b369d"
+    },
+    {
+      "file": "blocked_2005.npz",
+      "condition": "blocked",
+      "seed": 2005,
+      "shape": [
+        144,
+        1000
+      ],
+      "sha256": "0d6eda00ea224a4aa052d07bb51dedfe39f1bb0371b1a73ca0a3ba0c7a37ab7a"
+    },
+    {
+      "file": "blocked_2006.npz",
+      "condition": "blocked",
+      "seed": 2006,
+      "shape": [
+        144,
+        1000
+      ],
+      "sha256": "f238271271fde75c01ec3d872134ee6b77f80adf6c39e78e5ce62568de4a14e2"
+    },
+    {
+      "file": "blocked_2007.npz",
+      "condition": "blocked",
+      "seed": 2007,
+      "shape": [
+        144,
+        1000
+      ],
+      "sha256": "c41b106e112db40e1050303b1eabbbd31628b790612ef13db529eea43165b544"
+    },
+    {
+      "file": "blocked_2008.npz",
+      "condition": "blocked",
+      "seed": 2008,
+      "shape": [
+        144,
+        1000
+      ],
+      "sha256": "bc127405c02188000e5579d2d364f638584f8130bdb7db65bbe0c72a023337b3"
+    },
+    {
+      "file": "blocked_2009.npz",
+      "condition": "blocked",
+      "seed": 2009,
+      "shape": [
+        144,
+        1000
+      ],
+      "sha256": "01d166dc7fda103655aca349dee0115cf3a2d730f233ea11553a865e02944697"
+    },
+    {
+      "file": "blocked_2010.npz",
+      "condition": "blocked",
+      "seed": 2010,
+      "shape": [
+        144,
+        1000
+      ],
+      "sha256": "6fddbb319e1a488bc53cd270d6f1fc33fbb49d1ed541d1f728b863cbc22dea70"
+    },
+    {
+      "file": "blocked_2011.npz",
+      "condition": "blocked",
+      "seed": 2011,
+      "shape": [
+        144,
+        1000
+      ],
+      "sha256": "a2809ccd94d73f2047b3cbb9fb6ca94923453014388b343818f3b2617e376f88"
+    },
+    {
+      "file": "blocked_2012.npz",
+      "condition": "blocked",
+      "seed": 2012,
+      "shape": [
+        144,
+        1000
+      ],
+      "sha256": "049362bd68ed1fa58be4c2399086464f2a498dbc77f7e15e377708e3190ec46a"
+    },
+    {
+      "file": "blocked_2013.npz",
+      "condition": "blocked",
+      "seed": 2013,
+      "shape": [
+        144,
+        1000
+      ],
+      "sha256": "5829764209c0b5c0c10440c45cc9d93772ac469b4b17f41db5faea2aa644e2ff"
+    },
+    {
+      "file": "blocked_2014.npz",
+      "condition": "blocked",
+      "seed": 2014,
+      "shape": [
+        144,
+        1000
+      ],
+      "sha256": "b83fa546a5325309eaae8a29bf77a88a48d18ec8462f4afd64fa1173d59ffc6c"
+    },
+    {
+      "file": "blocked_2015.npz",
+      "condition": "blocked",
+      "seed": 2015,
+      "shape": [
+        144,
+        1000
+      ],
+      "sha256": "fde50432115fd4ac4d661661eea166ae9f3faa829e26fdd32363d18e9f7008fc"
+    },
+    {
+      "file": "blocked_2016.npz",
+      "condition": "blocked",
+      "seed": 2016,
+      "shape": [
+        144,
+        1000
+      ],
+      "sha256": "297d61e600f47248e0f9f4b0d42ae78b483586ec007c2866988cc5043b7372d0"
+    },
+    {
+      "file": "blocked_2017.npz",
+      "condition": "blocked",
+      "seed": 2017,
+      "shape": [
+        144,
+        1000
+      ],
+      "sha256": "fac842d1e5b4db9d6383aa59d3a5c9a76a762c85df9dd8fb7473aac6a1b8f14c"
+    },
+    {
+      "file": "blocked_2018.npz",
+      "condition": "blocked",
+      "seed": 2018,
+      "shape": [
+        144,
+        1000
+      ],
+      "sha256": "00b04c1948ac3a2e50c69653def71246a3deb59e1c8fcaee7a5aba4fa93927c2"
+    },
+    {
+      "file": "blocked_2019.npz",
+      "condition": "blocked",
+      "seed": 2019,
+      "shape": [
+        144,
+        1000
+      ],
+      "sha256": "c9c0e13a43f732be16a41e39818a80599c4daba5ca2f5bf5ceabb2ae86fda786"
+    }
+  ],
+  "regenerate": "python scripts/generate_v5_corpus.py"
+}

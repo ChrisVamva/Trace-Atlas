@@ -16,12 +16,24 @@ from trace_atlas.kernel import (
     stationary_distribution,
     validate_kernel,
 )
+from trace_atlas.synthetic import (
+    Recording,
+    condition_contrast,
+    generate_toy_corpus,
+    generate_toy_recording,
+    mean_pairwise_corr,
+)
 
 __all__ = [
+    "Recording",
     "band_indices",
+    "condition_contrast",
     "exemplar_cell",
+    "generate_toy_corpus",
+    "generate_toy_recording",
     "kernel_distance",
     "kernel_from_counts",
+    "mean_pairwise_corr",
     "occupancy",
     "pooled_sampled_counts",
     "sampled_trace",
