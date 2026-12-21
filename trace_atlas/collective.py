@@ -52,3 +52,34 @@ def frame_features(traces: np.ndarray) -> dict[str, np.ndarray]:
         "participation_ratio": participation_ratio,
         "std_signal": traces.std(axis=0),
     }
+
+
+def smoothed_features(
+    traces: np.ndarray, window: int = 5
+) -> dict[str, np.ndarray]:
+    """Centred rolling mean of ``frame_features`` per feature.
+
+    ``window`` must be a positive odd int; the centred window is
+    clipped at the edges (edge-shrunk), so each output averages the
+    frames that fall inside the recording. Keys and their order match
+    ``frame_features``.
+    """
+    if (
+        isinstance(window, bool)
+        or not isinstance(window, (int, np.integer))
+        or window < 1
+        or window % 2 == 0
+    ):
+        raise ValueError(f"window={window!r} must be a positive odd int")
+    feats = frame_features(traces)
+    if window == 1:
+        return feats
+    half = window // 2
+    out: dict[str, np.ndarray] = {}
+    for name, values in feats.items():
+        cumsum = np.concatenate([[0.0], np.cumsum(values)])
+        idx = np.arange(values.shape[0])
+        lo = np.maximum(idx - half, 0)
+        hi = np.minimum(idx + half + 1, values.shape[0])
+        out[name] = (cumsum[hi] - cumsum[lo]) / (hi - lo)
+    return out

@@ -14,8 +14,9 @@ cells, columns are frames):
 """
 
 import numpy as np
+import pytest
 
-from trace_atlas.collective import frame_features
+from trace_atlas.collective import frame_features, smoothed_features
 
 TRACES = np.array(
     [
@@ -94,3 +95,49 @@ def test_zero_frame_participation_ratio_is_zero_and_no_nan_anywhere():
     assert feats["participation_ratio"][1] == 0.0
     for key in EXPECTED_KEYS:
         assert not np.isnan(feats[key]).any(), key
+
+
+# --- smoothed_features ------------------------------------------------------
+# 2 identical cells with trace values 0..6 per frame, so mean_signal is
+# exactly 0,1,2,3,4,5,6. Centred window=5 rolling mean, edge-shrunk (the
+# window is clipped at the boundary, mean over the frames available):
+#   i=0: mean(0,1,2)   = 1.0     i=4: mean(2,3,4,5,6) = 4.0
+#   i=1: mean(0,1,2,3) = 1.5     i=5: mean(3,4,5,6)   = 4.5
+#   i=2: mean(0..4)    = 2.0     i=6: mean(4,5,6)     = 5.0
+#   i=3: mean(1..5)    = 3.0
+SMOOTH_TRACES = np.array([[0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0]] * 2)
+
+
+def test_smoothed_features_hand_checked_window5():
+    feats = smoothed_features(SMOOTH_TRACES, window=5)
+    assert list(feats.keys()) == EXPECTED_KEYS
+    np.testing.assert_allclose(
+        feats["mean_signal"], [1.0, 1.5, 2.0, 3.0, 4.0, 4.5, 5.0]
+    )
+    # Constant zero feature stays zero; active_fraction (0,0,1,1,1,1,1)
+    # smoothed at edges: i=0 mean(0,0,1)=1/3, i=6 mean(1,1,1)=1.
+    np.testing.assert_allclose(feats["std_signal"], np.zeros(7))
+    np.testing.assert_allclose(feats["active_fraction"][0], 1 / 3)
+    np.testing.assert_allclose(feats["active_fraction"][-1], 1.0)
+    for key in EXPECTED_KEYS:
+        assert feats[key].shape == (7,)
+
+
+def test_smoothed_features_window1_is_identity():
+    raw = frame_features(SMOOTH_TRACES)
+    got = smoothed_features(SMOOTH_TRACES, window=1)
+    for key in EXPECTED_KEYS:
+        np.testing.assert_allclose(got[key], raw[key])
+
+
+def test_smoothed_features_default_window_is_5():
+    np.testing.assert_allclose(
+        smoothed_features(SMOOTH_TRACES)["mean_signal"],
+        smoothed_features(SMOOTH_TRACES, window=5)["mean_signal"],
+    )
+
+
+@pytest.mark.parametrize("window", [0, 2, 4, -3, 2.5, True])
+def test_smoothed_features_rejects_non_odd_positive_int_window(window):
+    with pytest.raises(ValueError, match="window"):
+        smoothed_features(SMOOTH_TRACES, window=window)

@@ -5,8 +5,11 @@ import pytest
 
 from trace_atlas.microstates import (
     adjusted_rand_index,
+    assign_codebook,
     chapman_kolmogorov_error,
+    fit_codebook,
     kmeans_labels,
+    lump_kernel,
     macrostates,
     microstate_kernel,
     pca_reduce,
@@ -227,6 +230,91 @@ def test_adjusted_rand_index_identical_and_permuted_is_one():
     assert adjusted_rand_index(a, a) == 1.0
     permuted = np.array([2, 2, 0, 0, 1, 1, 2, 0])  # relabel only
     assert adjusted_rand_index(a, permuted) == 1.0
+
+
+# --- codebook -----------------------------------------------------------------
+
+
+def test_fit_codebook_keys_shapes_and_stored_standardisation():
+    X, _ = _blobs()
+    book = fit_codebook(X, k=2, seed=0)
+    assert set(book) == {"centroids", "mean", "sd"}
+    np.testing.assert_allclose(book["mean"], X.mean(axis=0))
+    np.testing.assert_allclose(book["sd"], X.std(axis=0))
+    assert book["centroids"].shape == (2, 2)
+
+
+def test_assign_codebook_recovers_obvious_clusters():
+    X, truth = _blobs()
+    book = fit_codebook(X, k=2, seed=0)
+    labels = assign_codebook(X, book)
+    assert labels.shape == (len(X),)
+    assert _pairwise_agreement(labels, truth) >= 0.95
+    # Fresh points near each raw blob centre get that blob's label.
+    fresh = np.array([[-5.0, -5.0], [5.0, 5.0]])
+    got = assign_codebook(fresh, book)
+    assert got[0] != got[1]
+    assert _pairwise_agreement(
+        np.concatenate([[got[0]], labels[:50]]), np.zeros(51, dtype=int)
+    ) == 1.0
+    assert _pairwise_agreement(
+        np.concatenate([[got[1]], labels[100:150]]), np.zeros(51, dtype=int)
+    ) == 1.0
+
+
+def test_fit_codebook_same_seed_identical_centroids():
+    X, _ = _blobs()
+    first = fit_codebook(X, k=2, seed=0)
+    second = fit_codebook(X, k=2, seed=0)
+    np.testing.assert_array_equal(first["centroids"], second["centroids"])
+    np.testing.assert_array_equal(first["mean"], second["mean"])
+    np.testing.assert_array_equal(first["sd"], second["sd"])
+
+
+def test_assign_codebook_zero_variance_column_stays_finite():
+    X, _ = _blobs()
+    X3 = np.column_stack([X, np.full(len(X), 3.0)])
+    book = fit_codebook(X3, k=2, seed=0)
+    assert book["sd"][2] == 0.0
+    labels = assign_codebook(X3, book)
+    assert labels.shape == (len(X),)
+    assert np.isfinite(book["centroids"]).all()
+
+
+# --- lump_kernel ---------------------------------------------------------------
+
+
+def test_lump_kernel_identity_macros_recover_kernel():
+    P = _block_kernel()
+    stationary = np.full(4, 0.25)
+    np.testing.assert_allclose(
+        lump_kernel(P, np.array([0, 1, 2, 3]), stationary), P
+    )
+
+
+def test_lump_kernel_stationary_weighted_hand_checked():
+    # Macros A={0,1}, B={2,3}; pi=[0.6,0.2,0.1,0.1].
+    # Q_A = (0.6*row0 + 0.2*row1)/0.8 -> A: (0.6*1 + 0.2*0)/0.8 = 0.75, B: 0.25
+    # Q_B = (0.1*row2 + 0.1*row3)/0.2 -> A: 0, B: 1
+    P = np.array(
+        [
+            [0.5, 0.5, 0.0, 0.0],
+            [0.0, 0.0, 1.0, 0.0],
+            [0.0, 0.0, 1.0, 0.0],
+            [0.0, 0.0, 0.0, 1.0],
+        ]
+    )
+    stationary = np.array([0.6, 0.2, 0.1, 0.1])
+    np.testing.assert_allclose(
+        lump_kernel(P, np.array([0, 0, 1, 1]), stationary),
+        [[0.75, 0.25], [0.0, 1.0]],
+    )
+
+
+def test_lump_kernel_zero_mass_macro_raises():
+    P = _block_kernel()
+    with pytest.raises(ValueError, match="zero stationary mass"):
+        lump_kernel(P, np.array([0, 0, 1, 1]), np.array([0.0, 0.0, 0.5, 0.5]))
 
 
 def test_adjusted_rand_index_independent_labellings_near_zero():

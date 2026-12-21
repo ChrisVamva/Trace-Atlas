@@ -148,6 +148,95 @@ def kmeans_labels(
     return _best_kmeans(X, k, np.random.default_rng(seed), n_init)
 
 
+def _standardise_with(X: np.ndarray, mean: np.ndarray, sd: np.ndarray) -> np.ndarray:
+    out = np.zeros_like(X)
+    np.divide(X - mean, sd, out=out, where=sd > 0)
+    return out
+
+
+def fit_codebook(
+    X: np.ndarray, k: int = 6, seed: int = 0, n_init: int = 8
+) -> dict[str, np.ndarray]:
+    """Fit a shared codebook: standardise ``X``, then seeded k-means.
+
+    Returns ``{"centroids", "mean", "sd"}`` — centroids in the
+    standardised space, with the standardisation parameters fit on
+    ``X`` itself so ``assign_codebook`` can reuse them on other data.
+    Deterministic for a given ``seed``; same guards as
+    ``kmeans_labels``.
+    """
+    X = np.asarray(X, dtype=float)
+    if X.ndim != 2 or X.shape[0] == 0:
+        raise ValueError("X must be a non-empty 2D frames x features matrix")
+    mean = X.mean(axis=0)
+    sd = X.std(axis=0)
+    Z = _standardise_with(X, mean, sd)
+    labels = kmeans_labels(Z, k=k, seed=seed, n_init=n_init)
+    centroids = np.array([Z[labels == j].mean(axis=0) for j in range(k)])
+    return {"centroids": centroids, "mean": mean, "sd": sd}
+
+
+def assign_codebook(X: np.ndarray, codebook: dict[str, np.ndarray]) -> np.ndarray:
+    """Nearest-centroid codebook label per row of ``X``.
+
+    Rows are standardised with the codebook's stored ``mean``/``sd``
+    (zero-variance columns map to 0, as in ``standardise``), then
+    assigned to the nearest centroid by squared Euclidean distance.
+    """
+    X = np.asarray(X, dtype=float)
+    if X.ndim != 2 or X.shape[0] == 0:
+        raise ValueError("X must be a non-empty 2D frames x features matrix")
+    mean = np.asarray(codebook["mean"], dtype=float)
+    sd = np.asarray(codebook["sd"], dtype=float)
+    centroids = np.asarray(codebook["centroids"], dtype=float)
+    if X.shape[1] != mean.shape[0] or centroids.shape[1:] != mean.shape:
+        raise ValueError(
+            f"shape mismatch: X has {X.shape[1]} features, codebook "
+            f"mean/sd shape {mean.shape}, centroids shape {centroids.shape}"
+        )
+    Z = _standardise_with(X, mean, sd)
+    dists_sq = ((Z[:, None, :] - centroids[None, :, :]) ** 2).sum(axis=2)
+    return np.argmin(dists_sq, axis=1)
+
+
+def lump_kernel(
+    kernel: np.ndarray, macros: np.ndarray, stationary: np.ndarray
+) -> np.ndarray:
+    """Coarse-grain ``kernel`` to macrostates, stationary-weighted.
+
+    ``Q_AB = sum_{i in A} pi_i * sum_{j in B} P_ij / pi_A``, with
+    ``pi`` the supplied stationary distribution (e.g. from
+    ``stationary_distribution``) and ``pi_A`` its macrostate mass.
+    Identity macrostates recover ``kernel`` exactly.
+    """
+    P = validate_kernel(np.asarray(kernel, dtype=float))
+    macros = np.asarray(macros)
+    pi = np.asarray(stationary, dtype=float)
+    if macros.ndim != 1 or macros.shape[0] != P.shape[0]:
+        raise ValueError(
+            f"shape mismatch: macros shape {macros.shape} for a "
+            f"{P.shape[0]}x{P.shape[0]} kernel"
+        )
+    if pi.shape != (P.shape[0],) or not np.isfinite(pi).all() or (pi < 0).any():
+        raise ValueError(
+            f"stationary must be a finite non-negative ({P.shape[0]},) "
+            f"vector, got shape {pi.shape}"
+        )
+    if macros.min() < 0:
+        raise ValueError(f"macros must be non-negative, got min={macros.min()}")
+    n_macro = int(macros.max()) + 1
+    Q = np.zeros((n_macro, n_macro))
+    for a in range(n_macro):
+        rows = np.flatnonzero(macros == a)
+        mass = pi[rows].sum()
+        if mass <= 0:
+            raise ValueError(f"macrostate {a} has zero stationary mass")
+        for b in range(n_macro):
+            cols = np.flatnonzero(macros == b)
+            Q[a, b] = float(pi[rows] @ P[np.ix_(rows, cols)].sum(axis=1) / mass)
+    return Q
+
+
 def microstate_kernel(
     labels: np.ndarray, k: int, lag: int
 ) -> tuple[np.ndarray, np.ndarray]:

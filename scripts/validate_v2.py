@@ -54,6 +54,7 @@ from trace_atlas.microstates import (  # noqa: E402
     adjusted_rand_index,
     chapman_kolmogorov_error,
     kmeans_labels,
+    lump_kernel,
     macrostates,
     microstate_kernel,
     standardise,
@@ -83,26 +84,6 @@ def feature_matrix(traces: np.ndarray) -> np.ndarray:
     feats = frame_features(traces)
     X = np.column_stack([feats[name] for name in feats])
     return standardise(X)
-
-
-def lump_kernel(P: np.ndarray, macro: np.ndarray) -> np.ndarray:
-    """Coarse-grain kernel P to macrostates, stationary-weighted.
-
-    Q_AB = sum_{i in A} pi_i * sum_{j in B} P_ij / pi_A, with pi the
-    stationary distribution of P and pi_A its macrostate mass.
-    """
-    pi = stationary_distribution(P)
-    n_macro = int(macro.max()) + 1
-    Q = np.zeros((n_macro, n_macro))
-    for a in range(n_macro):
-        rows = np.flatnonzero(macro == a)
-        mass = pi[rows].sum()
-        if mass <= 0:
-            raise ValueError(f"macrostate {a} has zero stationary mass")
-        for b in range(n_macro):
-            cols = np.flatnonzero(macro == b)
-            Q[a, b] = float(pi[rows] @ P[np.ix_(rows, cols)].sum(axis=1) / mass)
-    return Q
 
 
 def implied_timescales(P: np.ndarray, tau: int, count: int = 2) -> list[float]:
@@ -187,7 +168,9 @@ def main() -> None:
             macro = macrostates(P_tau, n_macro=N_MACRO, seed=SEED)
             ck_micro = chapman_kolmogorov_error(P_tau, P_2tau, 2)
             ck_macro = chapman_kolmogorov_error(
-                lump_kernel(P_tau, macro), lump_kernel(P_2tau, macro), 2
+                lump_kernel(P_tau, macro, stationary_distribution(P_tau)),
+                lump_kernel(P_2tau, macro, stationary_distribution(P_2tau)),
+                2,
             )
             ari_mean, ari_ab, ari_ba = split_half_macro_ari(X)
             times = implied_timescales(P_tau, TAU, count=2)
