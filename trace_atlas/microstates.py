@@ -105,23 +105,10 @@ def _lloyd(X: np.ndarray, centres: np.ndarray, max_iter: int = 300):
     return labels, centres, inertia
 
 
-def kmeans_labels(
-    X: np.ndarray, k: int, seed: int = 0, n_init: int = 4
+def _best_kmeans(
+    X: np.ndarray, k: int, rng: np.random.Generator, n_init: int
 ) -> np.ndarray:
-    """Seeded k-means (Lloyd + k-means++ init, best of ``n_init``).
-
-    Deterministic for a given ``seed``. Raises ``ValueError`` for
-    ``k < 2``, ``k > n_frames // 10``, or when every restart converges
-    with an empty cluster.
-    """
-    X = np.asarray(X, dtype=float)
-    if X.ndim != 2 or X.shape[0] == 0:
-        raise ValueError("X must be a non-empty 2D frames x features matrix")
-    _check_k(k, X.shape[0])
-    if n_init < 1:
-        raise ValueError(f"n_init={n_init} must be >= 1")
-
-    rng = np.random.default_rng(seed)
+    """Best of ``n_init`` seeded restarts by inertia (non-empty clusters only)."""
     best = None
     empty_counts = []
     for _ in range(n_init):
@@ -140,6 +127,25 @@ def kmeans_labels(
             "per restart; no restart populated all clusters"
         )
     return best[1]
+
+
+def kmeans_labels(
+    X: np.ndarray, k: int, seed: int = 0, n_init: int = 4
+) -> np.ndarray:
+    """Seeded k-means (Lloyd + k-means++ init, best of ``n_init``).
+
+    Deterministic for a given ``seed``. Raises ``ValueError`` for
+    ``k < 2``, ``k > n_frames // 10``, or when every restart converges
+    with an empty cluster.
+    """
+    X = np.asarray(X, dtype=float)
+    if X.ndim != 2 or X.shape[0] == 0:
+        raise ValueError("X must be a non-empty 2D frames x features matrix")
+    _check_k(k, X.shape[0])
+    if n_init < 1:
+        raise ValueError(f"n_init={n_init} must be >= 1")
+
+    return _best_kmeans(X, k, np.random.default_rng(seed), n_init)
 
 
 def microstate_kernel(
@@ -185,3 +191,112 @@ def microstate_kernel(
         )
     kernel = validate_kernel(kernel_from_counts(counts))
     return kernel, counts
+
+
+def macrostates(P: np.ndarray, n_macro: int, seed: int = 0) -> np.ndarray:
+    """Spectral lumping of a microstate kernel into ``n_macro`` macrostates.
+
+    Takes the top ``n_macro`` right eigenvectors of ``P`` by
+    ``|eigenvalue|`` (complex-conjugate pairs contribute their real and
+    imaginary parts once), excluding the trivial eigenvector whose
+    eigenvalue is closest to 1 (the constant eigenvector; the PCCA
+    caveat is that with a near-degenerate spectrum this exclusion is
+    the step that decides which slow modes define the neighbourhoods).
+    Microstates are clustered in that embedding with the seeded
+    k-means machinery of this module (fixed ``seed``); the returned
+    array gives one macrostate id in ``[0, n_macro)`` per microstate.
+
+    The frame-count guard of ``kmeans_labels`` does not apply here:
+    the points clustered are the ``k`` microstates themselves, so
+    ``n_macro`` may exceed ``k // 10``.
+    """
+    P = validate_kernel(np.asarray(P, dtype=float))
+    k = P.shape[0]
+    if n_macro < 2 or n_macro > k:
+        raise ValueError(
+            f"n_macro={n_macro} out of range [2, {k}] for a {k}x{k} kernel"
+        )
+    eigvals, eigvecs = np.linalg.eig(P)
+    order = np.argsort(-np.abs(eigvals), kind="stable")
+    trivial = int(np.argmin(np.abs(eigvals - 1.0)))
+    columns: list[np.ndarray] = []
+    taken: list[complex] = []
+    for idx in order:
+        if len(taken) >= n_macro - 1:
+            break
+        if int(idx) == trivial:
+            continue
+        lam = eigvals[idx]
+        # Skip the conjugate twin of an already-taken complex pair.
+        if any(np.isclose(lam, t.conjugate()) and abs(lam.imag) > 1e-10 for t in taken):
+            continue
+        taken.append(lam)
+        vec = eigvecs[:, idx]
+        columns.append(vec.real)
+        if np.abs(vec.imag).max() > 1e-10:
+            columns.append(vec.imag)
+    embedding = np.column_stack(columns)
+    return _best_kmeans(embedding, n_macro, np.random.default_rng(seed), 4)
+
+
+def chapman_kolmogorov_error(P_tau: np.ndarray, P_2tau: np.ndarray, k: int) -> float:
+    """Chapman–Kolmogorov error ``||P_tau^k - P_2tau||_inf``.
+
+    ``P_2tau`` is the kernel estimated directly at lag ``k * tau``
+    (the argument name follows the ``k = 2`` doubling used in
+    validation); ``k`` is the power. The infinity norm is the matrix
+    infinity norm: the maximum absolute row sum of the difference.
+    """
+    P_tau = np.asarray(P_tau, dtype=float)
+    P_2tau = np.asarray(P_2tau, dtype=float)
+    if P_tau.shape != P_2tau.shape:
+        raise ValueError(
+            f"shape mismatch: P_tau shape {P_tau.shape} vs "
+            f"P_2tau shape {P_2tau.shape}"
+        )
+    if k < 1:
+        raise ValueError(f"k={k} must be >= 1 (the CK power)")
+    P_tau = validate_kernel(P_tau)
+    P_2tau = validate_kernel(P_2tau)
+    predicted = np.linalg.matrix_power(P_tau, k)
+    return float(np.abs(predicted - P_2tau).sum(axis=1).max())
+
+
+def adjusted_rand_index(a: np.ndarray, b: np.ndarray) -> float:
+    """Adjusted Rand index between two labellings of the same items.
+
+    Standard combinatorial formula on the contingency table (expected
+    agreement under hypergeometric randomness). Returns 1.0 for
+    identical partitions up to permutation; the degenerate case where
+    both labellings are a single cluster or all singletons (denominator
+    zero, partitions necessarily identical up to permutation) also
+    returns 1.0. numpy only.
+    """
+    a = np.asarray(a).ravel()
+    b = np.asarray(b).ravel()
+    if a.shape != b.shape:
+        raise ValueError(
+            f"shape mismatch: a shape {a.shape} vs b shape {b.shape}"
+        )
+    if a.size == 0:
+        raise ValueError("adjusted_rand_index needs at least one item")
+    _, a_inv = np.unique(a, return_inverse=True)
+    _, b_inv = np.unique(b, return_inverse=True)
+    contingency = np.zeros((a_inv.max() + 1, b_inv.max() + 1), dtype=int)
+    np.add.at(contingency, (a_inv, b_inv), 1)
+
+    def pairs(counts: np.ndarray) -> float:
+        counts = counts.astype(float)
+        return float((counts * (counts - 1) / 2).sum())
+
+    sum_comb = pairs(contingency)
+    comb_a = pairs(contingency.sum(axis=1))
+    comb_b = pairs(contingency.sum(axis=0))
+    total_pairs = float(a.size * (a.size - 1) / 2)
+    if total_pairs == 0:
+        return 1.0
+    expected = comb_a * comb_b / total_pairs
+    denominator = 0.5 * (comb_a + comb_b) - expected
+    if denominator == 0:
+        return 1.0
+    return float((sum_comb - expected) / denominator)

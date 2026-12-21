@@ -84,6 +84,11 @@ own eq. 8 matrix and eq. 12 formula; the verified Schur value is
   needed to ask Levin's neighbourhood question. Plan with measured
   lag diagnostic and decision gates:
   [`docs/superpowers/plans/2026-12-21-v2-neighbourhoods.md`](docs/superpowers/plans/2026-12-21-v2-neighbourhoods.md).
+  **Negative result (Task 4):** Gate G3 fails at τ=5 — only 2 of 28
+  bots satisfy both macro CK < 0.15 and split-half macro ARI ≥ 0.6
+  (median macro ARI 0.06; median micro CK 0.43), so per plan the v2
+  datasets/UI were not built. Numbers:
+  [`docs/analysis-v2-validation.md`](docs/analysis-v2-validation.md).
 - **v3:** policy-level view (Markov over windows) — our labelled
   extension of the Trace Whitepaper; Hoffman's "duration-resolved"
   variant is not public and is not claimed here.

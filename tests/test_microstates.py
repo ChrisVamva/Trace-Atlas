@@ -4,7 +4,10 @@ import numpy as np
 import pytest
 
 from trace_atlas.microstates import (
+    adjusted_rand_index,
+    chapman_kolmogorov_error,
     kmeans_labels,
+    macrostates,
     microstate_kernel,
     pca_reduce,
     standardise,
@@ -147,3 +150,87 @@ def test_microstate_kernel_rejects_missing_state():
     labels = np.array([0, 1] * 20)  # n=40, so k=3 passes the size guard
     with pytest.raises(ValueError, match="empty"):
         microstate_kernel(labels, k=3, lag=1)
+
+
+# --- macrostates ----------------------------------------------------------
+
+
+def _block_kernel():
+    """4 states in 2 blocks {0,1} / {2,3} with weak 0.04 cross-coupling."""
+    P = np.full((4, 4), 0.02)
+    P[:2, :2] = 0.48
+    P[2:, 2:] = 0.48
+    return P
+
+
+def test_macrostates_lumps_block_kernel_into_its_blocks():
+    truth = np.array([0, 0, 1, 1])
+    got = macrostates(_block_kernel(), n_macro=2)
+    assert _pairwise_agreement(got, truth) == 1.0
+    assert sorted(np.bincount(got).tolist()) == [2, 2]
+
+
+def test_macrostates_rejects_bad_n_macro():
+    P = _block_kernel()
+    with pytest.raises(ValueError, match="n_macro"):
+        macrostates(P, n_macro=1)
+    with pytest.raises(ValueError, match="n_macro"):
+        macrostates(P, n_macro=5)
+
+
+def test_macrostates_same_seed_identical():
+    P = _block_kernel()
+    np.testing.assert_array_equal(macrostates(P, 2), macrostates(P, 2))
+
+
+# --- chapman_kolmogorov_error --------------------------------------------
+
+
+def test_chapman_kolmogorov_error_exact_on_markov_kernel_powers():
+    rng = np.random.default_rng(0)
+    P = rng.random((4, 4))
+    P /= P.sum(axis=1, keepdims=True)
+    assert chapman_kolmogorov_error(P, P @ P, 2) == pytest.approx(0.0, abs=1e-12)
+
+
+def test_chapman_kolmogorov_error_small_for_simulated_markov_chain():
+    P_true = np.array(
+        [
+            [0.70, 0.10, 0.10, 0.10],
+            [0.10, 0.70, 0.10, 0.10],
+            [0.10, 0.10, 0.70, 0.10],
+            [0.10, 0.10, 0.10, 0.70],
+        ]
+    )
+    rng = np.random.default_rng(42)
+    n_steps = 20_000
+    labels = np.empty(n_steps, dtype=int)
+    labels[0] = 0
+    cumulative = np.cumsum(P_true, axis=1)
+    for t in range(1, n_steps):
+        labels[t] = int(np.searchsorted(cumulative[labels[t - 1]], rng.random()))
+    P1, _ = microstate_kernel(labels, k=4, lag=1)
+    P2, _ = microstate_kernel(labels, k=4, lag=2)
+    assert chapman_kolmogorov_error(P1, P2, 2) < 0.05
+
+
+def test_chapman_kolmogorov_error_rejects_shape_mismatch():
+    with pytest.raises(ValueError, match="shape"):
+        chapman_kolmogorov_error(np.eye(2), np.eye(3), 2)
+
+
+# --- adjusted_rand_index ---------------------------------------------------
+
+
+def test_adjusted_rand_index_identical_and_permuted_is_one():
+    a = np.array([0, 0, 1, 1, 2, 2, 0, 1])
+    assert adjusted_rand_index(a, a) == 1.0
+    permuted = np.array([2, 2, 0, 0, 1, 1, 2, 0])  # relabel only
+    assert adjusted_rand_index(a, permuted) == 1.0
+
+
+def test_adjusted_rand_index_independent_labellings_near_zero():
+    rng = np.random.default_rng(123)
+    a = np.array([0] * 100 + [1] * 100)
+    b = rng.permuted(a)
+    assert abs(adjusted_rand_index(a, b)) < 0.1
