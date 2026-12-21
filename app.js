@@ -66,6 +66,19 @@ function schurTrace(kernel, visible) {
   return a.map((row, i) => row.map((v, j) => v + excursionTerm[i][j]));
 }
 
+function sampledFromWindowCounts(counts) {
+  // Real-data datasets: counts already pooled per window by
+  // delete-hidden-then-count over every cell (see generate_v1.py).
+  // Row-normalise only — never re-derive them from lag-1 counts.
+  const probs = counts.map((row) => {
+    const total = row.reduce((s, v) => s + v, 0);
+    return total === 0 ? row.map(() => null) : row.map((v) => v / total);
+  });
+  const visibleSteps = counts.reduce(
+    (sum, row) => sum + row.reduce((s, v) => s + v, 0), 0);
+  return { probs, counts, visibleSteps };
+}
+
 function sampledTrace(run, visible) {
   const index = new Map(visible.map((s, i) => [s, i]));
   const sub = run.filter((s) => index.has(s));
@@ -262,14 +275,19 @@ function renderMatrices() {
     schur = visible.map(() => visible.map(() => null));
     diffSummaryEl.textContent = `Schur trace unavailable: ${err.message}`;
   }
-  const sampled = sampledTrace(dataset.run, visible);
+  const windowCounts = dataset.sampledWindows?.[visible.join(",")];
+  const sampled = windowCounts
+    ? sampledFromWindowCounts(windowCounts)
+    : sampledTrace(dataset.run, visible);
 
   buildTable($("matrix-raw"), raw, labels,
     "Raw visible×visible block a (rows may sum to less than 1)");
   buildTable($("matrix-schur"), schur, labels,
     "Schur trace p_A = a + b(I−c)^{-1}d");
   buildTable($("matrix-sampled"), sampled.probs, labels,
-    `Sampled trace — ${sampled.visibleSteps} visible steps in run`);
+    dataset.sampledWindows
+      ? `Sampled trace — pooled over all cells (${sampled.visibleSteps} visible transitions)`
+      : `Sampled trace — ${sampled.visibleSteps} visible steps in run`);
 
   if (!diffSummaryEl.textContent.startsWith("Schur trace unavailable")) {
     let maxDiff = 0;
@@ -391,7 +409,10 @@ function loadDataset(id) {
   setPlaying(false);
   dataset = datasets.find((d) => d.id === id) ?? datasets[0];
   descriptionEl.textContent = dataset.description;
-  visible = (DEFAULT_VISIBLE[dataset.id] ?? dataset.states.map((s) => s.id))
+  visible = (DEFAULT_VISIBLE[dataset.id]
+    ?? (dataset.id.startsWith("xenobot-")
+      ? [0, 1]
+      : dataset.states.map((s) => s.id)))
     .slice();
   step = 0;
   stepSlider.max = String(dataset.run.length - 1);
@@ -408,12 +429,19 @@ datasetSelect.addEventListener("change", () => loadDataset(datasetSelect.value))
 // ---------- init ----------
 async function init() {
   try {
-    const [response] = await Promise.all([
-      fetch("data/v0.json"),
-    ]);
+    const response = await fetch("data/v0.json");
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
     const payload = await response.json();
     datasets = payload.datasets;
+    try {
+      const v1Response = await fetch("data/v1.json");
+      if (v1Response.ok) {
+        const v1Payload = await v1Response.json();
+        datasets = [...datasets, ...v1Payload.datasets];
+      }
+    } catch (v1Err) {
+      console.warn("v1 data unavailable, synthetic only:", v1Err);
+    }
   } catch (err) {
     graphEl.textContent =
       "Could not load data/v0.json. Serve the folder over HTTP " +
@@ -422,11 +450,21 @@ async function init() {
     return;
   }
 
-  datasets.forEach((d) => {
-    const option = document.createElement("option");
-    option.value = d.id;
-    option.textContent = d.label;
-    datasetSelect.appendChild(option);
+  const groups = [
+    ["Synthetic kernels (v0)", datasets.filter((d) => !d.source)],
+    ["Xenobot calcium — real data (v1)", datasets.filter((d) => d.source)],
+  ];
+  groups.forEach(([groupLabel, groupDatasets]) => {
+    if (groupDatasets.length === 0) return;
+    const optgroup = document.createElement("optgroup");
+    optgroup.label = groupLabel;
+    groupDatasets.forEach((d) => {
+      const option = document.createElement("option");
+      option.value = d.id;
+      option.textContent = d.label;
+      optgroup.appendChild(option);
+    });
+    datasetSelect.appendChild(optgroup);
   });
 
   try {

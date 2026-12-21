@@ -70,9 +70,11 @@
       <section aria-labelledby="playback-heading" class="card">
         <h2 id="playback-heading">Walk playback</h2>
         <p class="hint">
-          A simulated run through the full kernel. The walker is highlighted
-          in red; its recent trail is orange. Steps in hidden states are
-          shown, because the excursion is the point.
+          A run through the full kernel: simulated for the synthetic
+          kernels, and for xenobot data the real band sequence of the
+          most transition-rich cell. The walker is highlighted in red;
+          its recent trail is orange. Steps in hidden states are shown,
+          because the excursion is the point.
         </p>
         <div class="playback-controls">
           <button type="button" id="play-button">Play</button>
@@ -92,8 +94,9 @@
           as if hidden states did not exist.</li>
         <li><strong>Schur trace</strong> — <em>p<sub>A</sub> = a + b(I−c)<sup>−1</sup>d</em>:
           what the observer actually sees, excursions included (Hoffman et al. 2025, eq. 12).</li>
-        <li><strong>Sampled trace</strong> — delete hidden states from the
-          simulated run and count what remains. Finite-sample estimate of the Schur trace.</li>
+        <li><strong>Sampled trace</strong> — delete hidden states and count
+          what remains (from the run, or pooled over all cells for real
+          recordings). Finite-sample estimate of the Schur trace.</li>
       </ol>
       <div class="matrix-grid">
         <section aria-labelledby="matrix-raw-heading">

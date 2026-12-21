@@ -200,3 +200,21 @@ server). Cytoscape.js is the fallback if compound nesting wins in the spike.
 - BETSE/BETSEE — github.com/betsee/betse (BSD 2-clause)
 - Trace Institute podcast, "Donald Hoffman's Math Meets Michael Levin's
   Biology" — youtube.com/watch?v=l2nxn02A5KE (~1:24 passage)
+
+## 9. v1 status (built)
+
+- Pipeline: `scripts/fetch_calcium.py` (Europe PMC → `data/raw/`,
+  gitignored) → `trace_atlas/calcium.py` (per-cell tertile bands,
+  pooled lag-1 kernel, per-window delete-hidden pooled counts) →
+  `scripts/generate_v1.py` → `data/v1.json` (derived aggregates only,
+  CC BY-NC attribution in every dataset description).
+- Orientation verified numerically: rows are cells (each exactly
+  z-scored), columns are frames.
+- Validation on real data: across all 28 bots × 3 two-band windows,
+  empirical delete-hidden pooled sampled trace vs theoretical Schur
+  trace — max entry difference 0.0099, median 0.0028. Full-window
+  identity is exact (0.000) in the UI.
+- Limitation found: pooled lag-1 band kernels are sticky
+  (diagonal 0.79–0.92) and near-identical across bots — dominated by
+  frame-to-frame autocorrelation. The neighbourhood/classifier
+  question needs v2 collective microstates and/or larger lag times.

@@ -6,9 +6,19 @@ in the Trace Institute podcast with Michael Levin (~1:24), does not
 yet exist: *"We haven't done it… we don't have a professional level
 tool to visualize this."*
 
-**Status: v0 spike.** Synthetic kernels and simulated runs only. No
-biological data yet, and nothing here is Hoffman's tool or Levin-lab
+**Status: v1.** Synthetic kernels (v0) plus real xenobot calcium data
+(v1): all 28 recordings from Varley et al. (2025), processed to pooled
+per-cell band kernels. Nothing here is Hoffman's tool or Levin-lab
 software. Not endorsed by either.
+
+**v1 headline result.** For every bot and every two-band observer
+window (84 combinations), the empirical sampled trace — delete the
+hidden band per cell, pool transitions over all cells — matches the
+theoretical Schur trace to within **0.010** (median difference 0.003).
+The trace formula describes this real Levin-lab data. Caveat: the
+pooled lag-1 band kernels are very sticky (diagonal 0.79–0.92), so
+they mostly measure autocorrelation at the recording frame rate;
+collective-state analysis is v2.
 
 ## What it does
 
@@ -37,8 +47,10 @@ Needs internet for the Sigma.js/graphology CDN bundles. The Python
 side needs only numpy (and pytest for the tests):
 
 ```bash
-python -m pytest tests/ -q          # maths verification
-python scripts/generate_v0.py       # regenerate data/v0.json
+python -m pytest tests/ -q          # maths verification (20 tests)
+python scripts/generate_v0.py       # regenerate data/v0.json (synthetic)
+python scripts/fetch_calcium.py     # fetch raw supplement -> data/raw/ (gitignored, CC BY-NC)
+python scripts/generate_v1.py       # regenerate data/v1.json (derived aggregates)
 ```
 
 ## Layout
@@ -47,9 +59,13 @@ python scripts/generate_v0.py       # regenerate data/v0.json
 |---|---|
 | `index.html`, `styles.css`, `app.js` | Static frontend (Sigma.js via CDN import map, no build step) |
 | `trace_atlas/kernel.py` | Reference implementation: Schur trace, sampled trace, stationary distribution |
-| `tests/test_kernel.py` | Tests against the worked examples in Hoffman et al. (2025) |
+| `trace_atlas/calcium.py` | Calcium traces → band states, pooled counts/kernels, pooled sampled counts per window |
+| `tests/test_kernel.py`, `tests/test_calcium.py` | Tests against Hoffman et al. (2025) examples + hand-checked calcium fixtures |
 | `scripts/generate_v0.py` | Deterministic synthetic datasets → `data/v0.json` |
+| `scripts/fetch_calcium.py` | Fetch Varley et al. (2025) supplement from Europe PMC → `data/raw/` (CC BY-NC, gitignored) |
+| `scripts/generate_v1.py` | 28 xenobot recordings → `data/v1.json` (derived aggregates only + attribution) |
 | `data/v0.json` | Paper `Q_rgb` kernel + synthetic 12-state kernel, with simulated runs |
+| `data/v1.json` | Real data: per-bot pooled Low/Mid/High band kernels, pooled counts, delete-hidden counts per window, exemplar-cell band sequence |
 | `RESEARCH.md` | Build research: formalism, data, libraries, validation gates, roadmap |
 
 ## Known discrepancy in the source paper
@@ -61,10 +77,12 @@ own eq. 8 matrix and eq. 12 formula; the verified Schur value is
 
 ## Roadmap
 
-- **v1:** one real xenobot Ca²⁺ series (Varley et al. 2025 supplement,
-  CC BY-NC — fetch script, no vendored data) in per-cell band states.
-- **v2:** collective microstates (MSM-style, deeptime), all 28 bots,
-  "generate walk" sampling.
+- ~~**v1:** real xenobot Ca²⁺ series in per-cell band states~~ — done:
+  all 28 bots, pooled kernels + per-window delete-hidden counts.
+- **v2:** collective microstates (MSM-style, deeptime) per bot — the
+  lag-1 band kernels are autocorrelation-dominated, so collective
+  states are needed to ask Levin's neighbourhood question — plus
+  "generate walk" sampling and lag-time sensitivity.
 - **v3:** policy-level view (Markov over windows) — our labelled
   extension of the Trace Whitepaper; Hoffman's "duration-resolved"
   variant is not public and is not claimed here.
