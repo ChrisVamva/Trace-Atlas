@@ -51,6 +51,46 @@ and UI (Tasks 5–6) were not built.**
   collective set used at Gate G2. Until one of those changes passes G3,
   v2 stays a recorded negative result, not a shipped view.
 
+## v3 result — negative (Gates G-A and G-C fail)
+
+v3 was the pre-registered re-plan after v2: one shared codebook learned
+from all 7,614 pooled frames (28/28 bots) on centred-smoothed invariant
+collective features, instead of per-bot refits — parameters frozen at
+commit `b935717` before any v3 analysis, gates unchanged, nothing tuned
+to pass. It also fails, so per the plan's decision rule Tasks 3–4
+(fingerprints/Gate G-B, datasets/UI) were cancelled and this is a
+recorded negative result, not a shipped view.
+
+- **Gate G-A fails** (shared codebook reproducibility, ARI ≥ 0.80
+  required): pooled half-1 frames refit a codebook B; pooled half-2
+  frames assigned by the full-data codebook A and by B agree only
+  moderately — **ARI 0.4458** (half-1 n = 3802, half-2 n = 3812), well
+  below 0.80.
+- **Gate G-C fails** (microstate Chapman–Kolmogorov, < 0.15 required):
+  CK error ‖P(τ)² − P(2τ)‖∞ = **0.2637 at τ = 5**, and **0.3636** at the
+  single pre-declared τ = 10 fallback (evaluated once, only because
+  τ = 5 failed). Both are ≥ 0.15; no other τ was tried.
+- Numbers: [`docs/analysis-v3.md`](docs/analysis-v3.md); plan:
+  [`docs/superpowers/plans/2026-12-21-v3-shared-codebook.md`](docs/superpowers/plans/2026-12-21-v3-shared-codebook.md).
+
+**What this does and does not imply.** It does imply that, at the
+frozen parameters and this data scale (28/28 bots, 7,614 pooled
+frames, series of 156–288 frames per bot), even pooled codebook
+assignments are only moderately reproducible across halves of the
+recordings (ARI 0.4458) — state definitions remain unstable here, and
+the pooled microstate kernel is not Markov-valid at τ = 5 or at the
+τ = 10 fallback. It does **not** imply that the 28 bots are identical
+or that no bot-level signal exists: Gate G-B (whether per-bot
+fingerprints differ beyond within-bot noise) was never evaluated,
+because G-A/G-C failed first. The plan pre-registered that honest
+null — all 28 recordings are the same preparation with no condition
+labels, so there may simply be no bot-level signal to find — but a
+G-A/G-C failure upstream of G-B cannot distinguish that null from
+"the state construction is still too unstable at this scale." Neither
+reading licenses a claim beyond the numbers above; a different
+construction would be a new pre-registered run, not a post-hoc
+substitution.
+
 ## What it does
 
 - Renders a Markov kernel as an interactive graph (Sigma.js/WebGL):
@@ -123,10 +163,17 @@ own eq. 8 matrix and eq. 12 formula; the verified Schur value is
   [`docs/analysis-v2-validation.md`](docs/analysis-v2-validation.md).
   Next attempt needs a stabler state construction, more frames, or
   different features — see the v2 section above.
-- **v3 (re-plan, pre-registered):** shared-codebook collective states —
-  one codebook learned from all 7,614 pooled frames instead of per-bot
-  refits, parameters frozen before analysis:
-  [`docs/superpowers/plans/2026-12-21-v3-shared-codebook.md`](docs/superpowers/plans/2026-12-21-v3-shared-codebook.md).
+- ~~**v3 (re-plan, pre-registered):** shared-codebook collective states~~
+  — attempted, **negative result**: one shared codebook from all 7,614
+  pooled frames (28/28 bots), parameters frozen at commit `b935717`
+  before analysis, gates unchanged, nothing tuned. Gate G-A fails
+  (ARI 0.4458 < 0.80) and Gate G-C fails (CK 0.2637 at τ = 5; 0.3636 at
+  the single pre-declared τ = 10 fallback; both ≥ 0.15). Per plan,
+  Tasks 3–4 (Gate G-B fingerprints, datasets/UI) were cancelled; G-B
+  was never evaluated, so no claim about bot-level differences follows
+  — see the v3 section above. Plan:
+  [`docs/superpowers/plans/2026-12-21-v3-shared-codebook.md`](docs/superpowers/plans/2026-12-21-v3-shared-codebook.md);
+  numbers: [`docs/analysis-v3.md`](docs/analysis-v3.md).
 - **Policy-level view** (Markov over windows) — our labelled extension
   of the Trace Whitepaper; Hoffman's "duration-resolved" variant is
   not public and is not claimed here.

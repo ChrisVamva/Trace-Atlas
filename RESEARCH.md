@@ -292,3 +292,93 @@ do not build Tasks 5–6.
   pre-registered run, not a post-hoc substitution.
 - A longer or differently-sampled recording would also revisit G1,
   where no lag separated bots from within-bot noise at these lengths.
+
+## 11. v3 status (negative result: Gates G-A and G-C fail)
+
+Plan: `docs/superpowers/plans/2026-12-21-v3-shared-codebook.md`,
+pre-registered — its parameter table was committed at `b935717`
+(Task 0) before any v3 code or analysis existed, and the gates were
+not changed afterwards. Numbers below are taken verbatim from
+`docs/analysis-v3.md` (Task 2); no parameter was tuned to pass.
+
+### What was built
+
+- Task 1 — smoothed invariant collective features (centred smoothing,
+  window = 5, edge-shrunk, per bot on the full recording), a shared
+  codebook (`fit_codebook`/`assign_codebook`: pooled standardisation
+  over all smoothed frames, k-means k = 6, seed 0, n_init = 8), and a
+  promoted `lump_kernel`.
+- Task 2 — pooled codebook + Gates G-A and G-C
+  (`docs/analysis-v3.md`): 28/28 bots, 7,614 pooled frames (denominator
+  pinned at 28; bot-level errors, if any, recorded in the analysis
+  doc's per-bot table). Pooled lag-5 transitions counted within each
+  bot only and summed over bots; macrostates from `macrostates(P_pool, 3)`,
+  seed 0.
+- Tasks 3–4 were cancelled per the plan's decision rule (any Task 2
+  gate failure → stop). Task 3 (per-bot fingerprints, Gate G-B) and
+  Task 4 (v3 datasets/UI) were therefore never run.
+
+Leakage disclosure (from the plan and the analysis doc): the pooled
+standardisation and codebook A are fit on all frames, including halves
+later used for G-B fingerprints had G-B run, and centred smoothing on
+the full recording means frames at a half boundary average across it.
+Gate G-A exists precisely to bound the first of these by refitting on
+half-1 only; the smoothing disclosure is stated, not hidden.
+
+### Gate G-A — fail (ARI 0.4458 < 0.80)
+
+Criterion: ARI ≥ 0.80 between the labellings of pooled half-2 frames
+(n = 3812) by codebook A (fit on all frames) and codebook B (fit on
+pooled half-1 frames only, n = 3802, with its own pooled
+standardisation).
+
+- **ARI 0.4458 — FAIL**, well below the 0.80 threshold.
+
+Reading: even with one shared, pooled codebook — the construction v3
+froze precisely to remove v2's per-bot refits and label permutation —
+frame assignments reproduce across halves only moderately. State
+definitions remain unstable at this data scale; this is the G-A
+interpretation recorded here, and it should not be read as more than
+that number supports.
+
+### Gate G-C — fail at τ = 5 and at the τ = 10 fallback
+
+Criterion: pooled microstate CK error ‖P(τ)² − P(2τ)‖∞ < 0.15 at
+τ = 5; the single pre-declared fallback τ = 10 is evaluated once, only
+if τ = 5 fails.
+
+- τ = 5: CK **0.2637** ≥ 0.15 — FAIL.
+- τ = 10 (fallback, evaluated once): CK **0.3636** ≥ 0.15 — FAIL.
+- No other τ was tried.
+
+The pooled kernel and macrostates are recorded in
+`docs/analysis-v3.md` for the record (microstate → macro assignment
+1/0/0/0/2/0), but a G-C failure at both the primary lag and the sole
+declared fallback means they are not shipped as a view.
+
+### What this does and does not imply
+
+- It **does** imply that, at the frozen parameters — shared codebook
+  (k = 6, seed 0), centred smoothing (window = 5), τ = 5 with the
+  declared τ = 10 fallback, on 28/28 bots and 7,614 pooled frames —
+  collective microstates are neither reproducible across recording
+  halves (G-A) nor Markov-valid (G-C). v3's design fixes (shared
+  codebook, smoothing, shared labels) did not produce stable states
+  on this data.
+- It does **not** imply that the 28 bots are identical, or that no
+  bot-level signal exists. Gate G-B — median within-bot split-half
+  fingerprint distance < 0.5 × median cross-bot distance, the plan's
+  primary scientific gate — sits in Task 3 and was never evaluated,
+  because G-A/G-C failed first. The plan pre-registered the honest
+  null for G-B: all 28 recordings are the same preparation with no
+  condition labels, so a G-B failure might mean there is no bot-level
+  signal to find. But an upstream G-A/G-C failure cannot distinguish
+  that null from "the state construction is still too unstable at
+  this scale," and claiming either would overreach the computed
+  numbers.
+- What would need to change is therefore open, not settled by this
+  run: a stabler state construction (G-A is the binding failure),
+  more frames per bot, or different features — each as a new
+  pre-registered run with frozen parameters, not post-hoc tuning of
+  this one. Until such a run passes G-A and G-C, collective-state
+  views stay unbuilt and v3 stands as a recorded negative result.
