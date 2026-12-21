@@ -80,3 +80,145 @@ contrast = |control − blocked| ≥ 0.20 required.
 **G0 verdict: PASS (0.430931 ≥ 0.20).** The corpus proceeds to Task 3
 (frozen HMM construction + G-A/G-C). No generator parameters were adjusted
 after measuring G0; the implementation is the literal frozen equations.
+
+## Task 3 — Frozen HMM construction + Gates G-A/G-C
+
+**Scope label: toy-synthetic benchmark.** Synthetic-arm results benchmark *construction recovery under known ground truth*; toy-arm results additionally carry "toy generator, not BETSE/biology" labelling. Neither licenses biological claims about xenobots.
+
+## Method (v4 frozen pipeline unchanged)
+
+- Features: the five invariant collective features (mean_signal, active_fraction, rss, participation_ratio, std_signal), **unsmoothed**, from per-cell z-scored traces (the v4 ``frame_features`` input contract; v4 files ship z-scored, synthetic files store raw voltage, so per-cell population z-scoring is applied per recording first).
+- Model A: GaussianHMM(n_components=4, covariance_type=diag, n_iter=200, tol=0.0001, random_state=0, init_params=stmc, min_covar=0.001) trained by EM on all recordings pooled as independent sequences (pooled standardisation inside `train_hmm`, stored with the model). Recordings used: 40/40; pooled frames: 40000.
+- Decoding: Viterbi (`predict`) per recording. No macrostates.
+- Pooled kernel: lag-1 Viterbi transition counts counted within each recording only and summed over recordings (no cross-recording transitions), row-normalised.
+- Gate G-A (>= 0.8): model B trained via `train_hmm` on pooled temporal half-1 sequences (own pooled standardisation); each recording's half-2 frames decoded with A and with B; ARI over all pooled half-2 frames (half-1 n=20000, half-2 n=20000).
+- Gate G-C (< 0.15): pooled CK error ||P(1)^2 - P(2)||_inf on Viterbi sequences; the single pre-declared fallback tau=2 (||P(2)^2 - P(4)||_inf) is evaluated once, only if tau=1 fails.
+- Leakage disclosure: pooled standardisation/training of model A includes all frames (including halves later used for fingerprints); G-A's refit protocol bounds it. Features are unsmoothed, so no frame averages across the half boundary.
+
+## Gate verdicts (Task 3)
+
+- **Gate G-A:** ARI 0.9266 >= 0.8 — **G-A PASSES**. (ARI = 0.9266; threshold >= 0.8; half-1 n=20000, half-2 n=20000).
+- **Gate G-C:** CK at tau=1 is 0.0058 < 0.15 — **G-C PASSES** at the primary tau=1 (no fallback evaluated). (tau=1 CK = 0.0058; threshold < 0.15).
+- No degenerate pooled state: every state is Viterbi-decoded with outgoing lag-1 pairs.
+- G-C caveat (carried from v4): a CK pass on Viterbi-decoded sequences is weak evidence — HMM-decoded kernels are sticky (high self-transition mass), which makes ||P(1)^2 − P(2)|| small almost regardless of true Markovianity of the underlying process. G-C is reported, not a primary positive-claim gate.
+
+## Pooled fit diagnostics
+
+### Model A (full pooled fit) EM convergence
+
+- converged (tol=0.0001): True
+- iterations run: 11 (frozen n_iter=200)
+- log-likelihood: first -232025.7949, final -73231.3925 (over 40000 frames; final/frame -1.8308).
+- EM history entries recorded: 11; monotone non-decreasing: False.
+
+### Model B (half-1 refit, G-A) EM convergence
+
+- converged (tol=0.0001): True
+- iterations run: 66 (frozen n_iter=200)
+- log-likelihood: first -123340.5610, final -30039.0040 (over 20000 frames; final/frame -1.5020).
+- EM history entries recorded: 66; monotone non-decreasing: True.
+
+- State occupancy (pooled Viterbi frames, states 0..3): 22304/5677/11461/558 (sum 40000); fractions 0.5576/0.1419/0.2865/0.0140.
+- G-A half-2 occupancy under A: 12580/2420/5000/0; under B: 12882/5073/2045/0.
+- Pooled mean/std (model A standardisation):
+
+| feature | pooled mean | pooled sd |
+|---|---|---|
+| mean_signal | 0.0000 | 0.8143 |
+| active_fraction | 0.2433 | 0.3035 |
+| rss | 11.4608 | 3.5568 |
+| participation_ratio | 0.6727 | 0.2259 |
+| std_signal | 0.4808 | 0.3252 |
+
+- Model A emission means (standardised space, rows = states 0..3):
+
+| mean_signal | active_fraction | rss | participation_ratio | std_signal |
+|---|---|---|---|---|
+| 0.0908 | -0.1330 | -0.2765 | -0.6931 | 0.5641 |
+| 1.5408 | 1.9535 | 1.1398 | 0.8792 | -0.6268 |
+| -1.0383 | -0.8017 | -0.2813 | 1.0035 | -0.9946 |
+| 2.0189 | 1.9007 | 5.2312 | -1.8753 | 4.2801 |
+
+- Model A learned transition matrix (rows = from-state):
+
+| to 0 | to 1 | to 2 | to 3 |
+|---|---|---|---|
+| 0.9748 | 0.0110 | 0.0142 | 0.0000 |
+| 0.0427 | 0.9573 | 0.0000 | 0.0000 |
+| 0.0287 | 0.0000 | 0.9713 | 0.0000 |
+| 0.0359 | 0.0000 | 0.0000 | 0.9641 |
+
+## Pooled kernel (lag-1 Viterbi)
+
+Pooled lag-1 empirical kernel P(1) (rows = from-state 0..3; an all-zero row marks a degenerate state):
+
+| to 0 | to 1 | to 2 | to 3 |
+|---|---|---|---|
+| 0.9749 | 0.0110 | 0.0141 | 0.0000 |
+| 0.0427 | 0.9573 | 0.0000 | 0.0000 |
+| 0.0286 | 0.0000 | 0.9714 | 0.0000 |
+| 0.0358 | 0.0000 | 0.0000 | 0.9642 |
+
+Pooled lag-1 counts (summed within recordings):
+
+| to 0 | to 1 | to 2 | to 3 |
+|---|---|---|---|
+| 21714 | 245 | 315 | 0 |
+| 242 | 5432 | 0 | 0 |
+| 328 | 0 | 11126 | 0 |
+| 20 | 0 | 0 | 538 |
+
+- Stationary distribution of P(1): 0.5709/0.1472/0.2819/0.0000.
+
+## Gate G-C detail
+
+- tau=1: CK = 0.0058 (threshold < 0.15); P(1)^2 vs directly estimated P(2).
+
+## Per-recording record
+
+| recording | condition | seed | cells | frames | error |
+|---|---|---|---|---|---|
+| control_1000 | control | 1000 | 144 | 1000 | |
+| control_1001 | control | 1001 | 144 | 1000 | |
+| control_1002 | control | 1002 | 144 | 1000 | |
+| control_1003 | control | 1003 | 144 | 1000 | |
+| control_1004 | control | 1004 | 144 | 1000 | |
+| control_1005 | control | 1005 | 144 | 1000 | |
+| control_1006 | control | 1006 | 144 | 1000 | |
+| control_1007 | control | 1007 | 144 | 1000 | |
+| control_1008 | control | 1008 | 144 | 1000 | |
+| control_1009 | control | 1009 | 144 | 1000 | |
+| control_1010 | control | 1010 | 144 | 1000 | |
+| control_1011 | control | 1011 | 144 | 1000 | |
+| control_1012 | control | 1012 | 144 | 1000 | |
+| control_1013 | control | 1013 | 144 | 1000 | |
+| control_1014 | control | 1014 | 144 | 1000 | |
+| control_1015 | control | 1015 | 144 | 1000 | |
+| control_1016 | control | 1016 | 144 | 1000 | |
+| control_1017 | control | 1017 | 144 | 1000 | |
+| control_1018 | control | 1018 | 144 | 1000 | |
+| control_1019 | control | 1019 | 144 | 1000 | |
+| blocked_2000 | blocked | 2000 | 144 | 1000 | |
+| blocked_2001 | blocked | 2001 | 144 | 1000 | |
+| blocked_2002 | blocked | 2002 | 144 | 1000 | |
+| blocked_2003 | blocked | 2003 | 144 | 1000 | |
+| blocked_2004 | blocked | 2004 | 144 | 1000 | |
+| blocked_2005 | blocked | 2005 | 144 | 1000 | |
+| blocked_2006 | blocked | 2006 | 144 | 1000 | |
+| blocked_2007 | blocked | 2007 | 144 | 1000 | |
+| blocked_2008 | blocked | 2008 | 144 | 1000 | |
+| blocked_2009 | blocked | 2009 | 144 | 1000 | |
+| blocked_2010 | blocked | 2010 | 144 | 1000 | |
+| blocked_2011 | blocked | 2011 | 144 | 1000 | |
+| blocked_2012 | blocked | 2012 | 144 | 1000 | |
+| blocked_2013 | blocked | 2013 | 144 | 1000 | |
+| blocked_2014 | blocked | 2014 | 144 | 1000 | |
+| blocked_2015 | blocked | 2015 | 144 | 1000 | |
+| blocked_2016 | blocked | 2016 | 144 | 1000 | |
+| blocked_2017 | blocked | 2017 | 144 | 1000 | |
+| blocked_2018 | blocked | 2018 | 144 | 1000 | |
+| blocked_2019 | blocked | 2019 | 144 | 1000 | |
+
+Recordings entering the pooled fit: 40/40 (recording-level errors recorded above, denominator 40). Pooled frames: 40000.
+
+Task 3 outcome (toy-synthetic benchmark): G-A PASS (ARI 0.9266 vs >= 0.8); G-C PASS (tau=1 CK 0.0058 vs < 0.15); degenerate states: none. No parameters were tuned to pass.
