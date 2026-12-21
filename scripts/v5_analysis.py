@@ -68,17 +68,47 @@ EXPECTED_N_RECORDINGS = len(EXPECTED_RECORDINGS)  # 40
 
 
 def load_corpus(corpus_dir: Path = CORPUS_DIR) -> list[Recording]:
-    """Load every *.npz recording (control first, then blocked, by seed)."""
+    """Load the frozen roster of recordings (control first, then blocked).
+
+    The set of ``*.npz`` files under ``corpus_dir`` must equal
+    ``EXPECTED_RECORDINGS`` exactly: a stray or missing file raises
+    ``ValueError`` rather than silently changing the denominator shared
+    by G0, the primary analysis, and the exploratory comparator.
+    """
+    corpus_dir = Path(corpus_dir)
+    files = {p.stem: p for p in corpus_dir.glob("*.npz")}
+    expected_labels = {f"{cond}_{seed}" for cond, seed in EXPECTED_RECORDINGS}
+    stray = sorted(set(files) - expected_labels)
+    if stray:
+        raise ValueError(
+            f"stray recording file(s) not in frozen roster of "
+            f"{EXPECTED_N_RECORDINGS}: {stray} under {corpus_dir}"
+        )
+    missing = [
+        f"{cond}_{seed}"
+        for cond, seed in EXPECTED_RECORDINGS
+        if f"{cond}_{seed}" not in files
+    ]
+    if missing:
+        raise ValueError(
+            f"missing expected recording file(s) from frozen roster of "
+            f"{EXPECTED_N_RECORDINGS}: {missing} under {corpus_dir}"
+        )
     records: list[Recording] = []
-    for path in sorted(corpus_dir.glob("*.npz")):
-        with np.load(path) as data:
-            records.append(
-                Recording(
-                    traces=data["traces"],
-                    condition=str(data["condition"]),
-                    seed=int(data["seed"]),
-                )
+    for condition, seed in EXPECTED_RECORDINGS:
+        label = f"{condition}_{seed}"
+        with np.load(files[label]) as data:
+            record = Recording(
+                traces=data["traces"],
+                condition=str(data["condition"]),
+                seed=int(data["seed"]),
             )
+        if record.condition != condition or record.seed != seed:
+            raise ValueError(
+                f"{label}.npz contains condition/seed "
+                f"{record.condition}_{record.seed}, expected {label}"
+            )
+        records.append(record)
     records.sort(key=lambda r: (r.condition != "control", r.seed))
     return records
 
@@ -742,7 +772,7 @@ def render_task4_markdown(gb: dict, expl: dict) -> str:
         "## Method (frozen definition, no tuning after seeing numbers)",
         "",
         f"- Fingerprint per recording: HMM occupancy ({N_STATES}) + lag-1 kernel ({N_STATES}x{N_STATES}) from full-model (model A) Viterbi labels; a state never left in a recording keeps an all-zero kernel row. Distance d = L1(occupancy) + L1(kernel).",
-        f"- Gate G-B (PRIMARY): leave-one-recording-out nearest-centroid accuracy (centroids from training folds ONLY, 19 recordings/condition per fold; fingerprint model itself pooled-unsupervised, disclosed) >= {G_B_ACCURACY_THRESHOLD}, AND median cross-condition fingerprint distance >= {G_B_DISTANCE_RATIO}x median within-condition split-half distance. Both required. Ties break toward the first condition in sorted order.",
+        f"- Gate G-B (PRIMARY): leave-one-recording-out nearest-centroid accuracy (centroids from training folds ONLY, 19 own-condition + 20 other-condition recordings per fold; fingerprint model itself pooled-unsupervised, disclosed) >= {G_B_ACCURACY_THRESHOLD}, AND median cross-condition fingerprint distance >= {G_B_DISTANCE_RATIO}x median within-condition split-half distance. Both required. Ties break toward the first condition in sorted order.",
         "- Cross-condition distances: every unordered control x blocked fingerprint pair. Within-condition split-half distances: per recording, distance between its temporal-half fingerprints (floor split), each half decoded separately by the fixed full model A.",
         f"- Denominator: {gb['n_total']} recordings; recordings used: {gb['n_recordings_used']}; recording-level errors: {gb['n_errors']} (counted as failures, listed below if any).",
         "- Leakage disclosure (carried forward): pooled standardisation/training of model A includes all frames (including halves later used for fingerprints); G-A's refit protocol bounds it. LORO centroids exclude the held-out recording.",

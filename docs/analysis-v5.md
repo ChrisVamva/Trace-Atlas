@@ -230,7 +230,7 @@ Task 3 outcome (toy-synthetic benchmark): G-A PASS (ARI 0.9266 vs >= 0.8); G-C P
 ## Method (frozen definition, no tuning after seeing numbers)
 
 - Fingerprint per recording: HMM occupancy (4) + lag-1 kernel (4x4) from full-model (model A) Viterbi labels; a state never left in a recording keeps an all-zero kernel row. Distance d = L1(occupancy) + L1(kernel).
-- Gate G-B (PRIMARY): leave-one-recording-out nearest-centroid accuracy (centroids from training folds ONLY, 19 recordings/condition per fold; fingerprint model itself pooled-unsupervised, disclosed) >= 0.9, AND median cross-condition fingerprint distance >= 2.0x median within-condition split-half distance. Both required. Ties break toward the first condition in sorted order.
+- Gate G-B (PRIMARY): leave-one-recording-out nearest-centroid accuracy (centroids from training folds ONLY, 19 own-condition + 20 other-condition recordings per fold; fingerprint model itself pooled-unsupervised, disclosed) >= 0.9, AND median cross-condition fingerprint distance >= 2.0x median within-condition split-half distance. Both required. Ties break toward the first condition in sorted order.
 - Cross-condition distances: every unordered control x blocked fingerprint pair. Within-condition split-half distances: per recording, distance between its temporal-half fingerprints (floor split), each half decoded separately by the fixed full model A.
 - Denominator: 40 recordings; recordings used: 40; recording-level errors: 0 (counted as failures, listed below if any).
 - Leakage disclosure (carried forward): pooled standardisation/training of model A includes all frames (including halves later used for fingerprints); G-A's refit protocol bounds it. LORO centroids exclude the held-out recording.

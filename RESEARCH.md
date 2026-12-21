@@ -614,9 +614,9 @@ standardisation).
   recording errors 0/40.
 
 Reading: against v4's 0.2678 on the short Varley recordings
-(156–288 frames/bot), decoding now reproduces across halves at this
-data scale — data scale/long recordings fix the decoding-stability
-failure that bound v2–v4. This is a statement about the toy corpus
+(156–288 frames/bot), decoding reproduces at this data scale
+(40 × 1,000-frame toy recordings); recording length vs generator
+difference are not isolated by this comparison. This is a statement about the toy corpus
 at 40 × 1,000 frames; it does not transfer to the Varley scale,
 and half-2 occupancy under B still differs from A in state 1/2
 split (5073/2045 vs 2420/5000 in `docs/analysis-v5.md`) even at
@@ -644,7 +644,7 @@ positive-claim gate.
 
 Primary criterion (both legs required): leave-one-recording-out
 nearest-centroid accuracy (centroids from training folds only, 19
-recordings/condition per fold) ≥ 0.90 **and** median cross-condition
+own-condition + 20 other-condition recordings per fold) ≥ 0.90 **and** median cross-condition
 fingerprint distance ≥ 2.0× median within-condition split-half
 distance (cross: all 400 control×blocked pairs; within: 40
 per-recording temporal-half distances under fixed model A).
@@ -703,8 +703,9 @@ cancelled, and G0/G-A/G-C passes do not change that.
   contrast (40 recordings × 1,000 frames × 144 cells): the
   implementation validates on generator contrast (G0 0.430931),
   decoding reproduces across halves (G-A ARI 0.9266, vs 0.2678 on
-  Varley at 156–288 frames — scale fixes the reproducibility
-  failure measured there), the weak CK check passes (G-C 0.0058,
+  Varley at 156–288 frames; decoding reproduces at this data scale
+  (40 × 1,000-frame toy recordings), recording length vs generator
+  difference are not isolated by this comparison), the weak CK check passes (G-C 0.0058,
   sticky-kernel caveat), and conditions classify perfectly by
   nearest-centroid — while fingerprints still do not meet the
   frozen 2× split-half reproducibility criterion (ratio 1.9881 by

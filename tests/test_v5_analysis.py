@@ -59,6 +59,36 @@ def test_load_recording_features_denominator_40_missing_files(tmp_path):
     assert all("FileNotFoundError" in e["error"] for e in errors)
 
 
+def _write_frozen_roster(tmp_path, omit=None):
+    for condition, seed in v5.EXPECTED_RECORDINGS:
+        if f"{condition}_{seed}" == omit:
+            continue
+        np.savez(
+            tmp_path / f"{condition}_{seed}.npz",
+            traces=np.ones((2, 5)),
+            condition=condition,
+            seed=seed,
+        )
+
+
+def test_load_corpus_rejects_stray_npz(tmp_path):
+    _write_frozen_roster(tmp_path)
+    np.savez(
+        tmp_path / "control_9999.npz",
+        traces=np.ones((2, 5)),
+        condition="control",
+        seed=9999,
+    )
+    with pytest.raises(ValueError, match="stray recording"):
+        v5.load_corpus(tmp_path)
+
+
+def test_load_corpus_rejects_missing_expected_file(tmp_path):
+    _write_frozen_roster(tmp_path, omit="blocked_2019")
+    with pytest.raises(ValueError, match="blocked_2019"):
+        v5.load_corpus(tmp_path)
+
+
 def test_frozen_roster_is_40():
     assert v5.EXPECTED_N_RECORDINGS == 40
     assert v5.N_STATES == 4

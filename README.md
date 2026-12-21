@@ -199,9 +199,9 @@ fingerprints), with Gate G-A's refit protocol bounding this.
   says nothing about real recordings.
 - **Gate G-A passes** (half-1-refit decoding agreement, ARI ≥ 0.80
   required): **ARI 0.9266**. Against v4's 0.2678 on the short Varley
-  recordings, this shows decoding stability at this data scale
-  (40 recordings × 1,000 frames): the long recordings fix what the
-  split-half reproducibility test measures.
+  recordings, decoding reproduces at this data scale
+  (40 × 1,000-frame toy recordings); recording length vs generator
+  difference are not isolated by this comparison.
 - **Gate G-C passes at τ = 1 — weak evidence only.** CK error
   ‖P(1)² − P(2)‖∞ = **0.0058** < 0.15, so the single pre-declared
   τ = 2 fallback was not triggered. Caveat, stated plainly (carried
