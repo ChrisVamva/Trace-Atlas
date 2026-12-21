@@ -147,3 +147,77 @@ def test_render_task3_markdown_degenerate_is_gate_failure():
     md = v5.render_task3_markdown(_fake_res(degenerate=True))
     assert "recorded gate failure" in md
     assert "undefined" in md
+
+def test_fingerprint_from_labels_occupancy_and_kernel():
+    # states: 0,0,1,1,0  -> occ [3/5,2/5,0,0]
+    # lag-1 pairs: 0->0,0->1,1->1,1->0 ; absent states keep zero rows
+    fp = v5.fingerprint_from_labels(np.array([0, 0, 1, 1, 0]), n_states=4)
+    assert np.allclose(fp["occupancy"], [0.6, 0.4, 0.0, 0.0])
+    assert np.allclose(fp["kernel"][0], [0.5, 0.5, 0.0, 0.0])
+    assert np.allclose(fp["kernel"][1], [0.5, 0.5, 0.0, 0.0])
+    assert np.allclose(fp["kernel"][2], [0.0, 0.0, 0.0, 0.0])
+    assert fp["counts"].tolist()[0][:2] == [1, 1]
+
+
+def test_fingerprint_distance_is_l1_occupancy_plus_l1_kernel():
+    a = {"occupancy": np.array([1.0, 0.0]), "kernel": np.eye(2)}
+    b = {"occupancy": np.array([0.0, 1.0]), "kernel": np.zeros((2, 2))}
+    # L1 occ = 2, L1 kernel = 2 (identity entries) -> 4
+    assert v5.fingerprint_distance(a, b) == pytest.approx(4.0)
+    assert v5.fingerprint_distance(a, a) == 0.0
+
+
+def _fp(occ0):
+    occ = np.array([occ0, 1.0 - occ0])
+    return {"occupancy": occ, "kernel": np.array([[occ0, 1 - occ0], [1 - occ0, occ0]])}
+
+
+def test_loro_centroids_exclude_held_out_recording():
+    # Leakage-sensitive: perturbing the held-out fingerprint must not
+    # change the centroids used to predict it (training folds only).
+    fps = [_fp(0.9), _fp(0.8), _fp(0.1), _fp(0.2)]
+    conds = ["control", "control", "blocked", "blocked"]
+    held = 0
+    before = v5.loro_centroids(fps, conds)[held]
+    fps2 = list(fps)
+    fps2[held] = _fp(0.0)  # extreme perturbation of held-out point
+    after = v5.loro_centroids(fps2, conds)[held]
+    for cond in conds:
+        assert np.allclose(before[cond]["occupancy"], after[cond]["occupancy"])
+        assert np.allclose(before[cond]["kernel"], after[cond]["kernel"])
+    # held-out point of class control is the only control training member
+    # left out manipulated; its own fold control centroid is _fp(0.8)
+    assert np.allclose(before["control"]["occupancy"], _fp(0.8)["occupancy"])
+
+
+def test_loro_nearest_centroid_recovers_separable_conditions():
+    fps = [_fp(0.9), _fp(0.8), _fp(0.85), _fp(0.1), _fp(0.2), _fp(0.15)]
+    conds = ["control"] * 3 + ["blocked"] * 3
+    preds = v5.loro_nearest_centroid_predictions(fps, conds)
+    assert preds == conds
+
+
+def test_gate_b_thresholds_frozen():
+    assert v5.G_B_ACCURACY_THRESHOLD == 0.90
+    assert v5.G_B_DISTANCE_RATIO == 2.0
+
+
+def test_render_task4_labels_armv_and_exploratory():
+    gb = {
+        "accuracy": 0.95, "n_correct": 38, "n_total": 40,
+        "n_recordings_used": 40, "n_errors": 0, "errors": [],
+        "median_cross": 1.2, "median_within": 0.3, "ratio": 4.0,
+        "n_cross_pairs": 400, "n_within": 40, "pass": True,
+        "predictions": [],
+    }
+    expl = {
+        "accuracy": 0.5, "median_cross": 0.4, "median_within": 0.3,
+        "ratio": 0.4 / 0.3, "pass": False, "n_correct": 20, "n_total": 40,
+        "n_cross_pairs": 400, "n_within": 40,
+    }
+    md = v5.render_task4_markdown(gb, expl)
+    assert "toy-synthetic" in md
+    assert "skipped-by-audit" in md
+    assert "exploratory" in md.lower()
+    assert "cannot overturn" in md
+    assert "G-B PASSES" in md

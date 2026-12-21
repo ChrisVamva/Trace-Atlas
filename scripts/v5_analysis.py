@@ -19,8 +19,9 @@ from pathlib import Path
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+from trace_atlas.calcium import band_indices, transition_counts  # noqa: E402
 from trace_atlas.collective import frame_features  # noqa: E402
-from trace_atlas.hmm_states import HMM_CONFIG  # noqa: E402
+from trace_atlas.hmm_states import HMM_CONFIG, decode_hmm  # noqa: E402
 from trace_atlas.kernel import stationary_distribution  # noqa: E402
 from trace_atlas.synthetic import (  # noqa: E402
     BLOCKED_SEEDS,
@@ -51,6 +52,11 @@ G_A_THRESHOLD = 0.80
 G_C_THRESHOLD = 0.15
 FEATURE_ORDER = v4.FEATURE_ORDER
 TASK3_MARKER = "## Task 3 — Frozen HMM construction + Gates G-A/G-C"
+TASK4_MARKER = "## Task 4 — Condition recovery (Gate G-B) + Arm V"
+G_B_ACCURACY_THRESHOLD = 0.90
+G_B_DISTANCE_RATIO = 2.0
+BAND_LAG = 10
+N_BANDS = 3
 
 # Frozen roster (pre-registered denominator = 40): a missing/failed file is
 # recorded as a recording-level error, never a silently smaller denominator.
@@ -243,6 +249,226 @@ def run_hmm_analysis(corpus_dir: Path = CORPUS_DIR) -> dict:
         "gate_c_tau2": gc2,
         "gate_c_pass_tau": gc_pass_tau,
         "gate_c_pass": gc_pass_tau is not None,
+    }
+
+
+def _row_normalise(counts: np.ndarray) -> np.ndarray:
+    """Row-normalise counts; an all-zero row stays all zero (absent state)."""
+    counts = np.asarray(counts, dtype=float)
+    totals = counts.sum(axis=1, keepdims=True)
+    return np.divide(counts, totals, out=np.zeros_like(counts), where=totals > 0)
+
+
+def fingerprint_from_labels(
+    labels: np.ndarray, n_states: int = N_STATES, lag: int = 1
+) -> dict:
+    """Frozen fingerprint: occupancy (n_states,) + lag-1 kernel (n_states^2).
+
+    Kernel rows for states never left within this sequence stay zero;
+    no silent substitution. ``lag`` is frozen at 1 for the primary gate.
+    """
+    labels = np.asarray(labels)
+    if labels.ndim != 1 or labels.size == 0:
+        raise ValueError("labels must be a non-empty 1D sequence")
+    if lag < 1 or lag >= labels.size:
+        raise ValueError(f"lag={lag} must be in [1, n_frames={labels.size})")
+    if labels.min() < 0 or labels.max() >= n_states:
+        raise ValueError(f"labels out of range [0, {n_states})")
+    occupancy = np.bincount(labels, minlength=n_states) / labels.size
+    counts = np.zeros((n_states, n_states), dtype=int)
+    np.add.at(counts, (labels[:-lag], labels[lag:]), 1)
+    return {"occupancy": occupancy, "kernel": _row_normalise(counts), "counts": counts}
+
+
+def fingerprint_distance(a: dict, b: dict) -> float:
+    """Frozen distance d = L1(occupancy) + L1(kernel)."""
+    return float(
+        np.abs(np.asarray(a["occupancy"], float) - np.asarray(b["occupancy"], float)).sum()
+        + np.abs(np.asarray(a["kernel"], float) - np.asarray(b["kernel"], float)).sum()
+    )
+
+
+def fingerprint_centroid(fps: list[dict]) -> dict:
+    """Elementwise mean fingerprint over ``fps`` (training fold members)."""
+    if not fps:
+        raise ValueError("centroid of no fingerprints")
+    return {
+        "occupancy": np.mean([f["occupancy"] for f in fps], axis=0),
+        "kernel": np.mean([f["kernel"] for f in fps], axis=0),
+    }
+
+
+def loro_centroids(fps: list[dict], conditions: list[str]) -> list[dict]:
+    """Per-fold centroids using training recordings ONLY (held-out excluded)."""
+    if len(fps) != len(conditions):
+        raise ValueError("fps/conditions length mismatch")
+    conds = sorted(set(conditions))
+    folds = []
+    for i in range(len(fps)):
+        fold = {}
+        for cond in conds:
+            members = [fps[j] for j in range(len(fps)) if j != i and conditions[j] == cond]
+            if not members:
+                raise ValueError(f"no training recordings for condition {cond!r} in fold {i}")
+            fold[cond] = fingerprint_centroid(members)
+        folds.append(fold)
+    return folds
+
+
+def loro_nearest_centroid_predictions(fps: list[dict], conditions: list[str]) -> list[str]:
+    """LORO nearest-centroid predictions under the frozen distance.
+
+    Ties break toward the first condition in sorted order (deterministic;
+    recorded here so no tie handling is invented post hoc downstream).
+    """
+    folds = loro_centroids(fps, conditions)
+    preds = []
+    for i, fold in enumerate(folds):
+        best_cond, best_d = None, None
+        for cond in sorted(fold):
+            d = fingerprint_distance(fps[i], fold[cond])
+            if best_d is None or d < best_d:
+                best_cond, best_d = cond, d
+        preds.append(best_cond)
+    return preds
+
+
+def _distance_summary(fps, conditions, half_pairs) -> dict:
+    """Cross-condition pairs + within-recording split-half distances."""
+    cross = [
+        fingerprint_distance(fps[i], fps[j])
+        for i in range(len(fps))
+        for j in range(len(fps))
+        if conditions[i] != conditions[j] and i < j
+    ]
+    # cross pairs above count each unordered control/blocked pair once;
+    # for the two-condition corpus that is every control x blocked pair.
+    within = [fingerprint_distance(h1, h2) for h1, h2 in half_pairs]
+    median_cross = float(np.median(cross)) if cross else float("nan")
+    median_within = float(np.median(within)) if within else float("nan")
+    if np.isfinite(median_within) and median_within > 0:
+        ratio = median_cross / median_within
+    elif median_within == 0 and median_cross > 0:
+        ratio = float("inf")
+    else:
+        ratio = float("nan")
+    return {
+        "median_cross": median_cross,
+        "median_within": median_within,
+        "ratio": float(ratio),
+        "n_cross_pairs": len(cross),
+        "n_within": len(within),
+        "cross_distances": cross,
+        "within_distances": within,
+    }
+
+
+def gate_b_result(res: dict) -> dict:
+    """Gate G-B (PRIMARY, frozen): LORO accuracy >= 0.90 AND
+    median cross-condition distance >= 2x median split-half distance.
+
+    Fingerprints from full-model Viterbi labels in ``res``; split-half
+    fingerprints from each temporal half decoded separately by the fixed
+    full model (floor split, matching ``temporal_half_sequences``).
+    Recording-level errors keep denominator 40 and count as failures.
+    """
+    recordings = res["recordings"]
+    errors = list(res.get("errors", []))
+    n_total = int(res.get("n_recordings_total", EXPECTED_N_RECORDINGS))
+    fps = [fingerprint_from_labels(r["labels"], n_states=N_STATES, lag=1) for r in recordings]
+    conditions = [r["condition"] for r in recordings]
+    preds = loro_nearest_centroid_predictions(fps, conditions) if fps else []
+    n_correct = sum(p == c for p, c in zip(preds, conditions))
+    half_pairs = []
+    for r in recordings:
+        X = np.asarray(r["X"])
+        half = X.shape[0] // 2
+        lab1 = decode_hmm(res["model"], res["mean"], res["sd"], X[:half])
+        lab2 = decode_hmm(res["model"], res["mean"], res["sd"], X[half:])
+        half_pairs.append(
+            (fingerprint_from_labels(lab1, n_states=N_STATES, lag=1),
+             fingerprint_from_labels(lab2, n_states=N_STATES, lag=1))
+        )
+    dist = _distance_summary(fps, conditions, half_pairs)
+    accuracy = n_correct / n_total if n_total else float("nan")
+    passed = bool(
+        np.isfinite(accuracy) and accuracy >= G_B_ACCURACY_THRESHOLD
+        and np.isfinite(dist["median_cross"]) and np.isfinite(dist["median_within"])
+        and dist["median_cross"] >= G_B_DISTANCE_RATIO * dist["median_within"]
+    )
+    return {
+        "accuracy": float(accuracy),
+        "n_correct": int(n_correct),
+        "n_total": int(n_total),
+        "n_recordings_used": len(recordings),
+        "n_errors": len(errors),
+        "errors": errors,
+        "median_cross": dist["median_cross"],
+        "median_within": dist["median_within"],
+        "ratio": dist["ratio"],
+        "n_cross_pairs": dist["n_cross_pairs"],
+        "n_within": dist["n_within"],
+        "cross_distances": dist["cross_distances"],
+        "within_distances": dist["within_distances"],
+        "pass": passed,
+        "gate_a_pass": bool(res.get("gate_a_pass", False)),
+        "predictions": [
+            {"label": r["label"], "condition": r["condition"], "predicted": p,
+             "correct": bool(p == r["condition"])}
+            for r, p in zip(recordings, preds)
+        ],
+        "fingerprints": fps,
+        "conditions": conditions,
+    }
+
+
+def band_fingerprint_from_bands(bands: np.ndarray, lag: int = BAND_LAG) -> dict:
+    """Band fingerprint: 3-band occupancy + lag-``lag`` kernel pooled over cells."""
+    bands = np.asarray(bands)
+    counts = transition_counts(bands, n_bands=N_BANDS, lag=lag)
+    occupancy = np.bincount(bands.ravel(), minlength=N_BANDS) / bands.size
+    return {"occupancy": occupancy, "kernel": _row_normalise(counts), "counts": counts}
+
+
+def exploratory_band_result(records: list) -> dict:
+    """EXPLORATORY comparator ONLY: v1 band kernel at lag 10, same protocol.
+
+    Per recording, bands use that recording's pooled tertiles (computed
+    once over the full recording, so its half-kernels share one band
+    definition, as in the v1 lag sweep). Cannot overturn the primary
+    G-B verdict; reported in an appendix labelled exploratory.
+    """
+    fps, conditions, half_pairs = [], [], []
+    for record in records:
+        traces = np.asarray(record.traces, dtype=float)
+        bands = band_indices(traces)
+        fps.append(band_fingerprint_from_bands(bands, lag=BAND_LAG))
+        conditions.append(record.condition)
+        half = bands.shape[1] // 2
+        half_pairs.append(
+            (band_fingerprint_from_bands(bands[:, :half], lag=BAND_LAG),
+             band_fingerprint_from_bands(bands[:, half:], lag=BAND_LAG))
+        )
+    preds = loro_nearest_centroid_predictions(fps, conditions) if fps else []
+    n_correct = sum(p == c for p, c in zip(preds, conditions))
+    dist = _distance_summary(fps, conditions, half_pairs)
+    n_total = len(records)
+    passed = bool(
+        n_total and (n_correct / n_total) >= G_B_ACCURACY_THRESHOLD
+        and np.isfinite(dist["median_cross"]) and np.isfinite(dist["median_within"])
+        and dist["median_cross"] >= G_B_DISTANCE_RATIO * dist["median_within"]
+    )
+    return {
+        "accuracy": float(n_correct / n_total) if n_total else float("nan"),
+        "n_correct": int(n_correct),
+        "n_total": int(n_total),
+        "median_cross": dist["median_cross"],
+        "median_within": dist["median_within"],
+        "ratio": dist["ratio"],
+        "n_cross_pairs": dist["n_cross_pairs"],
+        "n_within": dist["n_within"],
+        "pass": passed,
+        "exploratory": True,
     }
 
 
@@ -500,6 +726,85 @@ def render_task3_markdown(res: dict) -> str:
     return "\n".join(lines)
 
 
+def render_task4_markdown(gb: dict, expl: dict) -> str:
+    """Markdown section for Task 4 (pure function of ``gb``/``expl``)."""
+    verdict = "G-B PASSES (both frozen conditions met)" if gb["pass"] else "G-B FAILS"
+    expl_verdict = (
+        "meets the same two numerical thresholds (exploratory only; does not change the primary verdict)"
+        if expl.get("pass")
+        else "does not meet the same two numerical thresholds (exploratory only; does not change the primary verdict)"
+    )
+    lines = [
+        TASK4_MARKER,
+        "",
+        "**Scope label: toy-synthetic benchmark.** Synthetic-arm results benchmark *construction recovery under known ground truth*; toy-arm results additionally carry \"toy generator, not BETSE/biology\" labelling. Neither licenses biological claims about xenobots.",
+        "",
+        "## Method (frozen definition, no tuning after seeing numbers)",
+        "",
+        f"- Fingerprint per recording: HMM occupancy ({N_STATES}) + lag-1 kernel ({N_STATES}x{N_STATES}) from full-model (model A) Viterbi labels; a state never left in a recording keeps an all-zero kernel row. Distance d = L1(occupancy) + L1(kernel).",
+        f"- Gate G-B (PRIMARY): leave-one-recording-out nearest-centroid accuracy (centroids from training folds ONLY, 19 recordings/condition per fold; fingerprint model itself pooled-unsupervised, disclosed) >= {G_B_ACCURACY_THRESHOLD}, AND median cross-condition fingerprint distance >= {G_B_DISTANCE_RATIO}x median within-condition split-half distance. Both required. Ties break toward the first condition in sorted order.",
+        "- Cross-condition distances: every unordered control x blocked fingerprint pair. Within-condition split-half distances: per recording, distance between its temporal-half fingerprints (floor split), each half decoded separately by the fixed full model A.",
+        f"- Denominator: {gb['n_total']} recordings; recordings used: {gb['n_recordings_used']}; recording-level errors: {gb['n_errors']} (counted as failures, listed below if any).",
+        "- Leakage disclosure (carried forward): pooled standardisation/training of model A includes all frames (including halves later used for fingerprints); G-A's refit protocol bounds it. LORO centroids exclude the held-out recording.",
+        "",
+        "## Gate G-B verdict (primary)",
+        "",
+        "| Quantity | Value | Frozen threshold |",
+        "|---|---|---|",
+        f"| LORO nearest-centroid accuracy | {v4.fmt(float(gb['accuracy']))} ({gb['n_correct']}/{gb['n_total']}) | >= {G_B_ACCURACY_THRESHOLD} |",
+        f"| Median cross-condition fingerprint distance (n={gb['n_cross_pairs']} pairs) | {v4.fmt(float(gb['median_cross']))} | >= {G_B_DISTANCE_RATIO}x median within |",
+        f"| Median within-condition split-half distance (n={gb['n_within']}) | {v4.fmt(float(gb['median_within']))} | (baseline) |",
+        f"| Ratio (cross / within) | {v4.fmt(float(gb['ratio']))} | >= {G_B_DISTANCE_RATIO} |",
+        "",
+        f"**{verdict}.** Accuracy = {v4.fmt(float(gb['accuracy']))} ({gb['n_correct']}/{gb['n_total']}); median cross-condition distance = {v4.fmt(float(gb['median_cross']))}; median within-condition split-half distance = {v4.fmt(float(gb['median_within']))}; ratio = {v4.fmt(float(gb['ratio']))}. Primary positive additionally requires G0 + G-A, recorded in the Task 2/3 sections above.",
+        "",
+        "## Arm V (secondary, Varley behaviour) — skipped-by-audit",
+        "",
+        "**Arm V is skipped-by-audit and was not run.** The Task 1 audit (`docs/analysis-v5-audit.md`, Arm V section) froze no per-bot behaviour metric: no speed/velocity/displacement/trajectory column exists in the Varley supplement (`results.zip` headers inventoried there) or paper, and the supplement ships no raw movies or trajectories from which one could be derived. No proxy metric was invented here; Arm V is recorded as not executable, not as a null correlation.",
+        "",
+        "## Appendix — exploratory comparator (cannot overturn primary verdict)",
+        "",
+        f"**Exploratory only.** v1 band-kernel fingerprint at lag {BAND_LAG} (per-recording pooled tertiles over the full recording; {N_BANDS}-band occupancy + lag-{BAND_LAG} kernel pooled over cells; temporal halves share the full-recording band definition), evaluated under the identical LORO nearest-centroid / cross-vs-split-half protocol. This comparator is labelled exploratory and cannot overturn the primary G-B verdict above, in either direction.",
+        "",
+        f"- Exploratory LORO accuracy: {v4.fmt(float(expl['accuracy']))} ({expl['n_correct']}/{expl['n_total']}).",
+        f"- Exploratory median cross-condition distance: {v4.fmt(float(expl['median_cross']))} (n={expl['n_cross_pairs']} pairs); median within-condition split-half distance: {v4.fmt(float(expl['median_within']))} (n={expl['n_within']}); ratio: {v4.fmt(float(expl['ratio']))}.",
+        f"- Exploratory comparator {expl_verdict}; primary verdict unchanged.",
+        "",
+        "## Per-recording LORO predictions (primary)",
+        "",
+        "| recording | true condition | predicted | correct |",
+        "|---|---|---|---|",
+    ]
+    for p in gb.get("predictions", []):
+        lines.append(
+            f"| {p['label']} | {p['condition']} | {p['predicted']} | {'yes' if p['correct'] else 'no'} |"
+        )
+    for e in gb.get("errors", []):
+        lines.append(f"| {e['label']} | — | — (error, counted as failure) | no |")
+    lines += [
+        "",
+        f"Task 4 outcome (toy-synthetic benchmark): G-B {'PASS' if gb['pass'] else 'FAIL'} "
+        f"(accuracy {v4.fmt(float(gb['accuracy']))} vs >= {G_B_ACCURACY_THRESHOLD}; "
+        f"ratio {v4.fmt(float(gb['ratio']))} vs >= {G_B_DISTANCE_RATIO}); "
+        f"Arm V skipped-by-audit; exploratory band comparator accuracy "
+        f"{v4.fmt(float(expl['accuracy']))} (labelled exploratory, cannot overturn). No parameters were tuned to pass.",
+        "",
+    ]
+    return "\n".join(lines)
+
+
+def append_task4_section(gb: dict, expl: dict, doc_path: Path = DOC_PATH) -> bool:
+    """Append the Task 4 section to ``doc_path`` once. Returns True if appended."""
+    text = doc_path.read_text(encoding="utf-8")
+    if TASK4_MARKER in text:
+        return False
+    section = render_task4_markdown(gb, expl)
+    if not text.endswith("\n"):
+        text += "\n"
+    doc_path.write_text(text + "\n" + section, encoding="utf-8")
+    return True
+
+
 def append_task3_section(res: dict, doc_path: Path = DOC_PATH) -> bool:
     """Append the Task 3 section to ``doc_path`` once. Returns True if appended."""
     text = doc_path.read_text(encoding="utf-8")
@@ -542,6 +847,21 @@ def main() -> None:
         f"iters={res['monitor']['n_iter_run']}; "
         f"doc section {'appended to' if appended else 'already present in'} "
         f"{DOC_PATH}"
+    )
+
+    gb = gate_b_result(res)
+    expl = exploratory_band_result(records)
+    appended4 = append_task4_section(gb, expl)
+    print(
+        f"Task 4: G-B accuracy {gb['accuracy']:.4f} "
+        f"({gb['n_correct']}/{gb['n_total']}, threshold >= {G_B_ACCURACY_THRESHOLD}), "
+        f"median cross {gb['median_cross']:.4f} (n={gb['n_cross_pairs']}), "
+        f"median within split-half {gb['median_within']:.4f} (n={gb['n_within']}), "
+        f"ratio {gb['ratio']:.4f} (threshold >= {G_B_DISTANCE_RATIO}); "
+        f"G-B {'PASS' if gb['pass'] else 'FAIL'}; "
+        f"Arm V skipped-by-audit; "
+        f"exploratory band lag-{BAND_LAG} accuracy {expl['accuracy']:.4f}; "
+        f"doc section {'appended to' if appended4 else 'already present in'} {DOC_PATH}"
     )
 
 

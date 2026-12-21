@@ -222,3 +222,85 @@ Pooled lag-1 counts (summed within recordings):
 Recordings entering the pooled fit: 40/40 (recording-level errors recorded above, denominator 40). Pooled frames: 40000.
 
 Task 3 outcome (toy-synthetic benchmark): G-A PASS (ARI 0.9266 vs >= 0.8); G-C PASS (tau=1 CK 0.0058 vs < 0.15); degenerate states: none. No parameters were tuned to pass.
+
+## Task 4 — Condition recovery (Gate G-B) + Arm V
+
+**Scope label: toy-synthetic benchmark.** Synthetic-arm results benchmark *construction recovery under known ground truth*; toy-arm results additionally carry "toy generator, not BETSE/biology" labelling. Neither licenses biological claims about xenobots.
+
+## Method (frozen definition, no tuning after seeing numbers)
+
+- Fingerprint per recording: HMM occupancy (4) + lag-1 kernel (4x4) from full-model (model A) Viterbi labels; a state never left in a recording keeps an all-zero kernel row. Distance d = L1(occupancy) + L1(kernel).
+- Gate G-B (PRIMARY): leave-one-recording-out nearest-centroid accuracy (centroids from training folds ONLY, 19 recordings/condition per fold; fingerprint model itself pooled-unsupervised, disclosed) >= 0.9, AND median cross-condition fingerprint distance >= 2.0x median within-condition split-half distance. Both required. Ties break toward the first condition in sorted order.
+- Cross-condition distances: every unordered control x blocked fingerprint pair. Within-condition split-half distances: per recording, distance between its temporal-half fingerprints (floor split), each half decoded separately by the fixed full model A.
+- Denominator: 40 recordings; recordings used: 40; recording-level errors: 0 (counted as failures, listed below if any).
+- Leakage disclosure (carried forward): pooled standardisation/training of model A includes all frames (including halves later used for fingerprints); G-A's refit protocol bounds it. LORO centroids exclude the held-out recording.
+
+## Gate G-B verdict (primary)
+
+| Quantity | Value | Frozen threshold |
+|---|---|---|
+| LORO nearest-centroid accuracy | 1.0000 (40/40) | >= 0.9 |
+| Median cross-condition fingerprint distance (n=400 pairs) | 2.5707 | >= 2.0x median within |
+| Median within-condition split-half distance (n=40) | 1.2930 | (baseline) |
+| Ratio (cross / within) | 1.9881 | >= 2.0 |
+
+**G-B FAILS.** Accuracy = 1.0000 (40/40); median cross-condition distance = 2.5707; median within-condition split-half distance = 1.2930; ratio = 1.9881. Primary positive additionally requires G0 + G-A, recorded in the Task 2/3 sections above.
+
+## Arm V (secondary, Varley behaviour) — skipped-by-audit
+
+**Arm V is skipped-by-audit and was not run.** The Task 1 audit (`docs/analysis-v5-audit.md`, Arm V section) froze no per-bot behaviour metric: no speed/velocity/displacement/trajectory column exists in the Varley supplement (`results.zip` headers inventoried there) or paper, and the supplement ships no raw movies or trajectories from which one could be derived. No proxy metric was invented here; Arm V is recorded as not executable, not as a null correlation.
+
+## Appendix — exploratory comparator (cannot overturn primary verdict)
+
+**Exploratory only.** v1 band-kernel fingerprint at lag 10 (per-recording pooled tertiles over the full recording; 3-band occupancy + lag-10 kernel pooled over cells; temporal halves share the full-recording band definition), evaluated under the identical LORO nearest-centroid / cross-vs-split-half protocol. This comparator is labelled exploratory and cannot overturn the primary G-B verdict above, in either direction.
+
+- Exploratory LORO accuracy: 1.0000 (40/40).
+- Exploratory median cross-condition distance: 0.7738 (n=400 pairs); median within-condition split-half distance: 0.2404 (n=40); ratio: 3.2193.
+- Exploratory comparator meets the same two numerical thresholds (exploratory only; does not change the primary verdict); primary verdict unchanged.
+
+## Per-recording LORO predictions (primary)
+
+| recording | true condition | predicted | correct |
+|---|---|---|---|
+| control_1000 | control | control | yes |
+| control_1001 | control | control | yes |
+| control_1002 | control | control | yes |
+| control_1003 | control | control | yes |
+| control_1004 | control | control | yes |
+| control_1005 | control | control | yes |
+| control_1006 | control | control | yes |
+| control_1007 | control | control | yes |
+| control_1008 | control | control | yes |
+| control_1009 | control | control | yes |
+| control_1010 | control | control | yes |
+| control_1011 | control | control | yes |
+| control_1012 | control | control | yes |
+| control_1013 | control | control | yes |
+| control_1014 | control | control | yes |
+| control_1015 | control | control | yes |
+| control_1016 | control | control | yes |
+| control_1017 | control | control | yes |
+| control_1018 | control | control | yes |
+| control_1019 | control | control | yes |
+| blocked_2000 | blocked | blocked | yes |
+| blocked_2001 | blocked | blocked | yes |
+| blocked_2002 | blocked | blocked | yes |
+| blocked_2003 | blocked | blocked | yes |
+| blocked_2004 | blocked | blocked | yes |
+| blocked_2005 | blocked | blocked | yes |
+| blocked_2006 | blocked | blocked | yes |
+| blocked_2007 | blocked | blocked | yes |
+| blocked_2008 | blocked | blocked | yes |
+| blocked_2009 | blocked | blocked | yes |
+| blocked_2010 | blocked | blocked | yes |
+| blocked_2011 | blocked | blocked | yes |
+| blocked_2012 | blocked | blocked | yes |
+| blocked_2013 | blocked | blocked | yes |
+| blocked_2014 | blocked | blocked | yes |
+| blocked_2015 | blocked | blocked | yes |
+| blocked_2016 | blocked | blocked | yes |
+| blocked_2017 | blocked | blocked | yes |
+| blocked_2018 | blocked | blocked | yes |
+| blocked_2019 | blocked | blocked | yes |
+
+Task 4 outcome (toy-synthetic benchmark): G-B FAIL (accuracy 1.0000 vs >= 0.9; ratio 1.9881 vs >= 2.0); Arm V skipped-by-audit; exploratory band comparator accuracy 1.0000 (labelled exploratory, cannot overturn). No parameters were tuned to pass.
