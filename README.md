@@ -250,6 +250,11 @@ own eq. 8 matrix and eq. 12 formula; the verified Schur value is
   discriminating power. See the v4 section above. Plan:
   [`docs/superpowers/plans/2026-12-21-v4-hmm-temporal.md`](docs/superpowers/plans/2026-12-21-v4-hmm-temporal.md);
   numbers: [`docs/analysis-v4.md`](docs/analysis-v4.md).
+- **v5 (re-plan, pre-registered):** condition-contrast benchmark —
+  audit-first selection of a labelled long-recording corpus (real if
+  one qualifies, else pinned BETSE / verified toy simulator), frozen
+  v4 HMM construction unchanged:
+  [`docs/superpowers/plans/2026-12-21-v5-condition-contrast.md`](docs/superpowers/plans/2026-12-21-v5-condition-contrast.md).
 - **Policy-level view** (Markov over windows) — our labelled extension
   of the Trace Whitepaper; Hoffman's "duration-resolved" variant is
   not public and is not claimed here.
