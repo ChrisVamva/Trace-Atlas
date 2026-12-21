@@ -382,3 +382,122 @@ declared fallback means they are not shipped as a view.
   pre-registered run with frozen parameters, not post-hoc tuning of
   this one. Until such a run passes G-A and G-C, collective-state
   views stay unbuilt and v3 stands as a recorded negative result.
+
+## 12. v4 status (negative result: Gate G-A fails; Gate G-C passes weakly)
+
+Plan: `docs/superpowers/plans/2026-12-21-v4-hmm-temporal.md`,
+pre-registered — its parameter table was committed at `2521077`
+(Task 0 freeze) before any v4 code or analysis existed, and the
+gates were not changed afterwards. Numbers below are taken from
+`docs/analysis-v4.md` (Task 2 gates; G0 from Task 1); no parameter
+was tuned to pass.
+
+### What was built
+
+- Task 1 — frozen HMM wrapper (shared diagonal-Gaussian HMM,
+  hmmlearn) plus the G0 synthetic-recovery gate.
+- Task 2 — pooled fit + Gates G-A and G-C (`docs/analysis-v4.md`):
+  model A trained by EM on all 28/28 bots pooled as independent
+  sequences (7,614 pooled frames) over the five invariant collective
+  features, unsmoothed, with pooled standardisation inside the
+  training call; Viterbi decoding per bot; pooled lag-1 kernel
+  counted within each bot only and summed over bots. No macrostates.
+  Model A converged at 181 EM iterations (frozen `n_iter` = 200,
+  tol = 0.0001); no degenerate pooled state.
+- Tasks 3–4 were cancelled per the plan's any-gate-fail rule.
+  Task 3 (per-bot fingerprints, Gate G-B) and Task 4 (datasets/UI)
+  were therefore never run, and **Gate G-B was never evaluated** —
+  no fingerprint result, favourable or otherwise, exists for v4.
+
+Leakage disclosure (from the plan and the analysis doc): pooled
+standardisation/training of model A includes all frames, including
+halves later used for fingerprints had G-B run. Gate G-A's refit
+protocol (model B trained on pooled temporal half-1 only, with its
+own pooled standardisation) bounds this. Features are unsmoothed, so
+no frame averages across the half boundary.
+
+### Gate G0 — pass, implementation validity only
+
+Criterion: on synthetic data with known ground truth, the fitted HMM
+recovers the planted states — ARI ≥ 0.80 and aligned transition L1
+≤ 0.20.
+
+- ARI **1.0000** ≥ 0.80; aligned transition L1 Σ|diff| **0.0764**
+  ≤ 0.20 — PASS.
+
+Scope limit: G0 protects against implementation-faith negatives — it
+shows the wrapper can recover states when they exist in the data
+generating process it is handed. The synthetic emissions are
+trivially separable by design (per review), so G0 is evidence about
+implementation correctness only, not about whether the real
+recordings contain recoverable 4-state regimes at this scale.
+
+### Gate G-A — fail decisively (ARI 0.2678 < 0.80)
+
+Criterion: ARI ≥ 0.80 between the labellings of pooled half-2 frames
+(n = 3812) decoded with model A (fit on all frames) and with model B
+(refit via the same training call on pooled temporal half-1 frames
+only, n = 3802, own pooled standardisation).
+
+- **ARI 0.2678 — FAIL**, well below the 0.80 threshold.
+- Both EM fits converged (model A: 181 iterations; model B: 60
+  iterations; frozen `n_iter` = 200, tol = 0.0001, monotone
+  log-likelihood in both), so the failure is not an unconverged-fit
+  artefact.
+
+Reading: the EM solutions from the two halves disagree substantially
+— a state-splitting difference, visible in the differing half-2
+state occupancies under A and B recorded in `docs/analysis-v4.md` —
+so the HMM regime definitions are not reproducible at this data
+scale under the frozen configuration. Temporal decoding did not fix
+the reproducibility problem that bound v2 and v3 (v3's pooled G-A
+ARI was 0.4458; v4's 0.2678 is lower still, and the two statistics
+are not like-for-like with v2's per-bot medians).
+
+### Gate G-C — pass at τ = 1, weak evidence only
+
+Criterion: pooled CK error ‖P(1)² − P(2)‖∞ < 0.15 on Viterbi
+sequences; the single pre-declared fallback τ = 2
+(‖P(2)² − P(4)‖∞) is evaluated once, only if τ = 1 fails.
+
+- τ = 1: CK **0.0313** < 0.15 — PASS at the primary lag; the
+  fallback was not triggered and no other τ was tried.
+
+Caveat (mandatory reading of this pass): this is weak evidence, not
+a validation of Markovianity. The CK error is computed on Viterbi
+paths of a first-order HMM — a model whose decoded paths are
+structured by a sticky first-order kernel by construction (learned
+transition diagonal 0.9013–0.9440; pooled lag-1 kernel diagonal
+0.9078–0.9484, i.e. ≈ 0.91–0.95 in `docs/analysis-v4.md`) — checked
+against a loose 0.15 threshold. A near-identity sticky kernel makes
+P(1)² ≈ P(2) easy to satisfy, so the test as configured has limited
+discriminating power. The G-C pass must not be presented as strong
+evidence that the decoded states are Markov-valid; it also cannot
+rescue the run, because G-A failed and the any-gate-fail rule
+cancelled Tasks 3–4 regardless.
+
+### What this does and does not imply
+
+- It **does** imply that, at the frozen parameters — shared
+  4-state diagonal-Gaussian HMM (hmmlearn defaults declared in the
+  plan: `covariance_type=diag`, `n_iter=200`, `tol=0.0001`,
+  `random_state=0`, `init_params=stmc`, `min_covar=0.001`), the five
+  invariant collective features unsmoothed, τ = 1 with the declared
+  τ = 2 fallback, on 28/28 bots and 7,614 pooled frames — HMM regime
+  definitions do not reproduce across recording halves (G-A ARI
+  0.2678, both fits converged). Three pre-registered constructions
+  in a row (per-bot microstates, shared codebook, shared HMM) have
+  now failed on reproducibility at this data scale.
+- It does **not** imply that HMMs cannot work in principle, that
+  temporal information is absent from these recordings, or that the
+  28 bots are identical / carry no bot-level signal. Gate G-B was
+  never evaluated, because G-A failed first; an upstream G-A failure
+  cannot distinguish "no signal to find" from "the state construction
+  is still too unstable at this scale," and neither reading is
+  claimed here.
+- What would need to change is therefore open, not settled by this
+  run: a more reproducible state construction, more frames per bot,
+  or a different model/configuration — each as a new pre-registered
+  run with frozen parameters, not post-hoc tuning of this one. Until
+  such a run passes G-A, collective-state views stay unbuilt and v4
+  stands as a recorded negative result.

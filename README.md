@@ -94,6 +94,64 @@ reading licenses a claim beyond the numbers above; a different
 construction would be a new pre-registered run, not a post-hoc
 substitution.
 
+## v4 result — negative (Gate G-A fails; Gate G-C passes weakly)
+
+v4 was the pre-registered re-plan after v3, changing the one
+construction dimension v3 did not try: temporal decoding. One shared
+diagonal-Gaussian HMM (4 states, hmmlearn) was trained by EM on the
+five invariant collective features pooled over all bots (unsmoothed),
+and Viterbi-decoded per bot — instead of per-frame clustering.
+Parameters were frozen at commit `2521077` before any v4 code or
+analysis existed; nothing was tuned to pass. Gate G-A fails, so per
+the plan's any-gate-fail rule Tasks 3–4 (fingerprints/Gate G-B,
+datasets/UI) were cancelled. This is a recorded negative result, not
+a shipped view. The pooled standardisation/training of the full-data
+model A includes all frames (including halves later used for
+fingerprints, had they run), with Gate G-A's refit protocol bounding
+this.
+
+- **Gate G0 passes — implementation validity only.** On synthetic
+  data with known ground truth, the frozen wrapper recovers the
+  planted states (ARI **1.0000** ≥ 0.80; aligned transition L1
+  **0.0764** ≤ 0.20). Scope limit: this shows the implementation can
+  recover states when they are there to be recovered — the synthetic
+  emissions are trivially separable by design, so G0 says nothing
+  about whether real recordings contain recoverable 4-state regimes.
+- **Gate G-A fails decisively** (half-1-refit decoding agreement,
+  ARI ≥ 0.80 required): model B refit on pooled temporal half-1
+  frames (n = 3802) and model A decode pooled half-2 frames
+  (n = 3812) — **ARI 0.2678**, well below 0.80. Both EM fits converged
+  (model A: 181 iterations, model B: 60, of the frozen 200), so this
+  is not an unconverged-fit artefact: the EM solutions from the two
+  halves disagree substantially (a state-splitting difference), and
+  the HMM regime definitions are not reproducible at this data scale
+  under the frozen configuration.
+- **Gate G-C passes at τ = 1 — weak evidence only.** CK error
+  ‖P(1)² − P(2)‖∞ = **0.0313** < 0.15, so the single pre-declared
+  τ = 2 fallback was not triggered. Caveat, stated plainly: this is
+  not strong evidence of Markovianity. The CK error is computed on
+  Viterbi paths of a first-order HMM whose learned kernel is very
+  sticky (diagonal ≈ 0.91–0.95 in `docs/analysis-v4.md`), checked
+  against a loose 0.15 threshold; such a test has limited
+  discriminating power, and the pass should not be read as the
+  decoded states being validated.
+- **Gate G-B was never evaluated.** Because G-A failed, per-bot
+  fingerprints were never computed; no claim about bot-level
+  differences (or their absence) follows from v4.
+- Numbers: [`docs/analysis-v4.md`](docs/analysis-v4.md); plan:
+  [`docs/superpowers/plans/2026-12-21-v4-hmm-temporal.md`](docs/superpowers/plans/2026-12-21-v4-hmm-temporal.md).
+
+**What this does and does not imply.** It does imply that, at the
+frozen parameters and this data scale (28/28 bots, 7,614 pooled
+frames, series of 156–288 frames per bot), temporally-decoded HMM
+regime definitions do not reproduce across recording halves
+(ARI 0.2678). It does **not** imply that HMMs cannot work in
+principle, that temporal information is absent from these recordings,
+or that the bots carry no signal — G-B was never run, and a G-A
+failure upstream of it cannot distinguish those readings. A different
+configuration would be a new pre-registered run, not a post-hoc
+substitution.
+
 ## What it does
 
 - Renders a Markov kernel as an interactive graph (Sigma.js/WebGL):
@@ -177,10 +235,21 @@ own eq. 8 matrix and eq. 12 formula; the verified Schur value is
   — see the v3 section above. Plan:
   [`docs/superpowers/plans/2026-12-21-v3-shared-codebook.md`](docs/superpowers/plans/2026-12-21-v3-shared-codebook.md);
   numbers: [`docs/analysis-v3.md`](docs/analysis-v3.md).
-- **v4 (re-plan, pre-registered):** HMM temporal states — one shared
-  diagonal-Gaussian HMM (4 states, hmmlearn) decoded per bot, instead
-  of per-frame clustering; parameters frozen before analysis:
-  [`docs/superpowers/plans/2026-12-21-v4-hmm-temporal.md`](docs/superpowers/plans/2026-12-21-v4-hmm-temporal.md).
+- ~~**v4 (re-plan, pre-registered):** HMM temporal states~~ —
+  attempted, **negative result**: one shared diagonal-Gaussian HMM
+  (4 states, hmmlearn) decoded per bot instead of per-frame
+  clustering, parameters frozen at commit `2521077` before analysis,
+  nothing tuned. G0 passes (ARI 1.0000, transition L1 0.0764 —
+  implementation validity only, on trivially separable synthetic
+  emissions). Gate G-A fails decisively (ARI 0.2678 < 0.80, both EM
+  fits converged), so Tasks 3–4 were cancelled and Gate G-B was
+  never evaluated — no fingerprint claims follow. Gate G-C passes at
+  τ = 1 (CK 0.0313 < 0.15, fallback not triggered) but is weak
+  evidence only: CK on Viterbi paths of a sticky first-order HMM
+  (diagonal ≈ 0.91–0.95) against a loose threshold has limited
+  discriminating power. See the v4 section above. Plan:
+  [`docs/superpowers/plans/2026-12-21-v4-hmm-temporal.md`](docs/superpowers/plans/2026-12-21-v4-hmm-temporal.md);
+  numbers: [`docs/analysis-v4.md`](docs/analysis-v4.md).
 - **Policy-level view** (Markov over windows) — our labelled extension
   of the Trace Whitepaper; Hoffman's "duration-resolved" variant is
   not public and is not claimed here.
