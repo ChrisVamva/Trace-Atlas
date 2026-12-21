@@ -1,6 +1,6 @@
 # Lag sweep diagnostic (v2 Task 1)
 
-Source: Varley, Pai, Grasso, Lunshof, Levin & Bongard (2025), Identification of brain-like complex information architectures in embryonic tissue of Xenopus laevis organoids, Communicative & Integrative Biology. DOI 10.1080/19420889.2025.2568307 (PMC12520083). Raw series in gitignored `data/raw/`; this doc holds only derived aggregates.
+Source: Varley, Pai, Grasso, Lunshof, Levin & Bongard (2025), Identification of brain-like complex information architectures in embryonic tissue of Xenopus laevis organoids, Communicative & Integrative Biology. DOI 10.1080/19420889.2025.2568307 (PMC12520083). Raw series in gitignored `data/raw/`; this doc holds only derived aggregates. CC BY-NC.
 
 Method: per recording, bands from pooled tertiles of the full trace; lag-τ kernel = row-normalised pooled `transition_counts(bands, lag=τ)`. Split-half = same bot, first vs second half of frames (bands cut in half, shared thresholds), L1 `kernel_distance` between the two half-kernels. Cross-bot = all pairwise L1 distances between bots at that τ. Mean diagonal = mean over bots of the mean of the 3 kernel diagonal entries (persistence).
 

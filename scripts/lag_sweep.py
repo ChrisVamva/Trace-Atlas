@@ -134,7 +134,7 @@ def main() -> None:
         "# Lag sweep diagnostic (v2 Task 1)",
         "",
         f"Source: {CITATION} Raw series in gitignored `data/raw/`; "
-        "this doc holds only derived aggregates.",
+        "this doc holds only derived aggregates. CC BY-NC.",
         "",
         "Method: per recording, bands from pooled tertiles of the full "
         "trace; lag-τ kernel = row-normalised pooled "
