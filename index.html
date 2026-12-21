@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Trace Atlas — observer-window visualiser (v0 spike)</title>
+  <meta name="description" content="Independent prototype: Hoffman's Schur-complement trace applied to synthetic Markov kernels, with observer-window toggle, three-matrix comparison and walk playback.">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <a class="skip-link" href="#content">Skip to content</a>
+
+  <header class="site-header">
+    <p class="kicker">Orange Tomato prototype · v0 spike · synthetic data only</p>
+    <h1 id="top" tabindex="-1">Trace Atlas</h1>
+    <p class="lead">
+      A walk through a Markov kernel, seen through different observer windows.
+      Toggle which states are visible and watch the effective transition
+      matrix change — including excursions through the states you hid.
+    </p>
+    <p class="disclaimer">
+      Independent prototype inspired by Donald Hoffman's published trace
+      logic (Hoffman, Prakash &amp; Chattopadhyay 2025) and Michael Levin's
+      proposal to treat xenobot signalling data as navigation through that
+      structure. Not Hoffman's tool, not Levin-lab software, endorsed by
+      neither. No biological data in this spike.
+    </p>
+  </header>
+
+  <main id="content">
+    <section aria-labelledby="controls-heading" class="card">
+      <h2 id="controls-heading">Dataset and observer window</h2>
+
+      <div class="control-row">
+        <label for="dataset-select">Kernel</label>
+        <select id="dataset-select"></select>
+      </div>
+      <p id="dataset-description" class="description"></p>
+
+      <fieldset id="window-fieldset">
+        <legend>Observer window — visible states</legend>
+        <p class="hint" id="window-hint">
+          Unchecked states are hidden from the observer. The observer still
+          passes through them; those excursions are exactly what the Schur
+          trace adds back.
+        </p>
+        <div id="window-controls" class="window-controls"></div>
+      </fieldset>
+    </section>
+
+    <div class="layout">
+      <section aria-labelledby="map-heading" class="card">
+        <h2 id="map-heading">Atlas map</h2>
+        <figure>
+          <div id="graph" class="graph" role="img"
+               aria-describedby="graph-summary"></div>
+          <figcaption id="graph-summary">
+            Directed graph of the kernel. Node size is the stationary
+            probability; edge width is transition probability; colour is
+            community. The matrix tables below carry the same numbers in
+            text form.
+          </figcaption>
+        </figure>
+        <p id="node-info" class="node-info" aria-live="polite">
+          Hover or tap a node for details.
+        </p>
+        <ul id="community-legend" class="legend" aria-label="Communities"></ul>
+      </section>
+
+      <section aria-labelledby="playback-heading" class="card">
+        <h2 id="playback-heading">Walk playback</h2>
+        <p class="hint">
+          A simulated run through the full kernel. The walker is highlighted
+          in red; its recent trail is orange. Steps in hidden states are
+          shown, because the excursion is the point.
+        </p>
+        <div class="playback-controls">
+          <button type="button" id="play-button">Play</button>
+          <button type="button" id="restart-button">Restart</button>
+        </div>
+        <label for="step-slider">Step</label>
+        <input type="range" id="step-slider" min="0" max="0" step="1" value="0"
+               aria-describedby="step-info">
+        <p id="step-info" class="step-info" aria-live="polite">—</p>
+      </section>
+    </div>
+
+    <section aria-labelledby="matrices-heading" class="card">
+      <h2 id="matrices-heading">Three matrices, one window</h2>
+      <ol class="matrix-key">
+        <li><strong>Raw block</strong> — the visible×visible block of the kernel,
+          as if hidden states did not exist.</li>
+        <li><strong>Schur trace</strong> — <em>p<sub>A</sub> = a + b(I−c)<sup>−1</sup>d</em>:
+          what the observer actually sees, excursions included (Hoffman et al. 2025, eq. 12).</li>
+        <li><strong>Sampled trace</strong> — delete hidden states from the
+          simulated run and count what remains. Finite-sample estimate of the Schur trace.</li>
+      </ol>
+      <div class="matrix-grid">
+        <section aria-labelledby="matrix-raw-heading">
+          <h3 id="matrix-raw-heading">Raw block <em>a</em></h3>
+          <div class="table-scroll"><table id="matrix-raw"></table></div>
+        </section>
+        <section aria-labelledby="matrix-schur-heading">
+          <h3 id="matrix-schur-heading">Schur trace <em>p<sub>A</sub></em></h3>
+          <div class="table-scroll"><table id="matrix-schur"></table></div>
+        </section>
+        <section aria-labelledby="matrix-sampled-heading">
+          <h3 id="matrix-sampled-heading">Sampled trace (from run)</h3>
+          <div class="table-scroll"><table id="matrix-sampled"></table></div>
+        </section>
+      </div>
+      <p id="diff-summary" class="diff-summary" aria-live="polite">—</p>
+    </section>
+
+    <section aria-labelledby="notes-heading" class="card">
+      <h2 id="notes-heading">How to read this spike</h2>
+      <ul>
+        <li>The paper example reproduces Hoffman et al.'s eq. 9 row 1 exactly;
+          row 2 as printed in the preprint contradicts its own eq. 8 + 12 —
+          the verified value (.6778/.3222) is shown and documented in
+          <code>RESEARCH.md</code> and <code>tests/test_kernel.py</code>.</li>
+        <li>With the full window selected, all three matrices coincide.</li>
+        <li>Hide a state the walk visits often and the sampled trace drifts
+          from the raw block toward the Schur trace — that gap is the
+          excursion term <em>b(I−c)<sup>−1</sup>d</em>.</li>
+        <li>Short runs make the sampled trace noisy (“—” = row never left
+          visibly). That is the paper's finite-sampling warning, kept visible
+          on purpose rather than smoothed away.</li>
+      </ul>
+    </section>
+  </main>
+
+  <footer>
+    <p>
+      Sources: <a href="RESEARCH.md">RESEARCH.md</a> (build research) ·
+      Hoffman, Prakash &amp; Chattopadhyay (2025), <em>Traces of Consciousness</em> ·
+      Trace Institute podcast with Michael Levin (~1:24 passage).
+      Python reference implementation + tests: <code>trace_atlas/</code>, <code>tests/</code>.
+    </p>
+  </footer>
+
+  <script type="importmap">
+  {
+    "imports": {
+      "sigma": "https://cdn.jsdelivr.net/npm/sigma@4.1.2/+esm",
+      "graphology": "https://cdn.jsdelivr.net/npm/graphology@0.26.0/+esm"
+    }
+  }
+  </script>
+  <script type="module" src="app.js"></script>
+</body>
+</html>
