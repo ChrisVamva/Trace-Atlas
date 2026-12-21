@@ -39,16 +39,35 @@ def band_indices(
     return (traces >= t1).astype(int) + (traces >= t2).astype(int)
 
 
-def transition_counts(bands: np.ndarray, n_bands: int = 3) -> np.ndarray:
-    """Lag-1 transition counts pooled over all cells (rows)."""
+def transition_counts(
+    bands: np.ndarray, n_bands: int = 3, lag: int = 1
+) -> np.ndarray:
+    """Lag-``lag`` transition counts pooled over all cells (rows).
+
+    Pairs are ``bands[:, :-lag]`` -> ``bands[:, lag:]``; ``lag`` is
+    guarded against ``shape[1]`` (frames), per the 2D bands matrix.
+    """
     bands = np.asarray(bands)
     if bands.ndim != 2:
         raise ValueError("bands must be a 2D cells x frames matrix")
+    if lag < 1:
+        raise ValueError("lag must be >= 1")
+    if lag >= bands.shape[1]:
+        raise ValueError("lag must be < n_frames (bands.shape[1])")
     counts = np.zeros((n_bands, n_bands), dtype=int)
-    src = bands[:, :-1].ravel()
-    dst = bands[:, 1:].ravel()
+    src = bands[:, :-lag].ravel()
+    dst = bands[:, lag:].ravel()
     np.add.at(counts, (src, dst), 1)
     return counts
+
+
+def kernel_distance(a: np.ndarray, b: np.ndarray) -> float:
+    """L1 distance between two kernels, summed over all entries."""
+    a = np.asarray(a, dtype=float)
+    b = np.asarray(b, dtype=float)
+    if a.shape != b.shape:
+        raise ValueError("kernels must have the same shape")
+    return float(np.abs(a - b).sum())
 
 
 def kernel_from_counts(counts: np.ndarray) -> np.ndarray:

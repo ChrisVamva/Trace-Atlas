@@ -3,6 +3,7 @@
 from trace_atlas.calcium import (
     band_indices,
     exemplar_cell,
+    kernel_distance,
     kernel_from_counts,
     occupancy,
     pooled_sampled_counts,
@@ -19,6 +20,7 @@ from trace_atlas.kernel import (
 __all__ = [
     "band_indices",
     "exemplar_cell",
+    "kernel_distance",
     "kernel_from_counts",
     "occupancy",
     "pooled_sampled_counts",

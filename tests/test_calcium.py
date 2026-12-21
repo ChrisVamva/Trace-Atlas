@@ -6,6 +6,7 @@ import pytest
 from trace_atlas.calcium import (
     band_indices,
     exemplar_cell,
+    kernel_distance,
     kernel_from_counts,
     occupancy,
     pooled_sampled_counts,
@@ -61,6 +62,56 @@ def test_transition_counts_pool_over_cells():
             [1, 0, 2],
         ],
     )
+
+
+def test_transition_counts_lag2_hand_checked():
+    # 2 cells x 6 frames; lag-2 pairs hand-checked:
+    # row0: 0->2, 1->0, 2->1, 0->2 ; row1: 2->1, 2->0, 1->0, 0->1
+    bands = np.array(
+        [
+            [0, 1, 2, 0, 1, 2],
+            [2, 2, 1, 0, 0, 1],
+        ]
+    )
+    counts = transition_counts(bands, lag=2)
+    np.testing.assert_array_equal(
+        counts,
+        [
+            [0, 1, 2],
+            [2, 0, 0],
+            [1, 2, 0],
+        ],
+    )
+
+
+def test_transition_counts_lag1_is_default():
+    bands = np.array([[0, 1, 2, 0]])
+    np.testing.assert_array_equal(
+        transition_counts(bands), transition_counts(bands, lag=1)
+    )
+
+
+@pytest.mark.parametrize("lag", [0, -1])
+def test_transition_counts_rejects_nonpositive_lag(lag):
+    bands = np.array([[0, 1, 2, 0, 1, 2]])
+    with pytest.raises(ValueError):
+        transition_counts(bands, lag=lag)
+
+
+@pytest.mark.parametrize("lag", [6, 7])
+def test_transition_counts_rejects_lag_at_or_beyond_n_frames(lag):
+    bands = np.array([[0, 1, 2, 0, 1, 2]])  # 6 frames, shape[1]=6
+    with pytest.raises(ValueError):
+        transition_counts(bands, lag=lag)
+
+
+def test_kernel_distance_zero_on_identical_and_symmetric():
+    a = np.array([[0.5, 0.5, 0.0], [0.0, 1.0, 0.0], [0.2, 0.3, 0.5]])
+    b = np.array([[0.0, 0.5, 0.5], [0.0, 0.5, 0.5], [0.2, 0.8, 0.0]])
+    assert kernel_distance(a, a) == 0.0
+    assert kernel_distance(a, b) == pytest.approx(kernel_distance(b, a))
+    # L1 over all entries: row0 1.0 + row1 1.0 + row2 1.0
+    assert kernel_distance(a, b) == pytest.approx(3.0)
 
 
 def test_kernel_from_counts_row_normalises():
