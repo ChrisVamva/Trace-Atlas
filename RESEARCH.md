@@ -499,5 +499,237 @@ cancelled Tasks 3–4 regardless.
   run: a more reproducible state construction, more frames per bot,
   or a different model/configuration — each as a new pre-registered
   run with frozen parameters, not post-hoc tuning of this one. Until
-  such a run passes G-A, collective-state views stay unbuilt and v4
+  such a   run passes G-A, collective-state views stay unbuilt and v4
   stands as a recorded negative result.
+
+## 13. v5 status (negative result: Gate G-B fails on distance ratio; Gates G0, G-A, G-C pass)
+
+Plan: `docs/superpowers/plans/2026-12-21-v5-condition-contrast.md`,
+pre-registered — its parameter table, gate thresholds, audit
+criteria, and fallback order were committed at `3f7051c` (Task 0
+freeze) before any audit computation beyond metadata inspection, any
+generator run, or any gate; the gates were not changed afterwards.
+Numbers below are taken from `docs/analysis-v5-audit.md` (Task 1)
+and `docs/analysis-v5.md` (Tasks 2–4); no parameter was tuned to
+pass, and the G-B result is reported exactly as computed.
+
+**Scope label (mandatory): toy-synthetic benchmark.** Synthetic-arm
+results benchmark *construction recovery under known ground truth*;
+toy-arm results additionally carry "toy generator, not BETSE/
+biology" labelling. Neither arm licenses biological claims about
+xenobots. v5 therefore does not test the Varley recordings again —
+it tests whether the frozen v4 HMM construction recovers a planted
+condition contrast when ground truth is known, fingerprints are
+reproducible, and both are measured at a scale (40 recordings ×
+1,000 frames) the real data never offered.
+
+### What was built
+
+- Task 1 — audit + Arm V metric freeze (`docs/analysis-v5-audit.md`):
+  metadata-only inspection of the complete frozen candidate list
+  (Pai et al. 2026 supplement; Varley et al. 2025 supplement; Zenodo/
+  DataCite/Europe PMC searches). Frozen criteria (all required):
+  bulk-downloadable cells×frames or trajectories×frames; ≥2
+  conditions or per-recording labels; ≥10 recordings/condition (or
+  ≥20 labelled); licence permitting reuse; ≥500 frames/recording.
+  **No candidate qualified** — Pai fails bulk/labels/count/length,
+  Varley fails labels/count/length (28 series of 156–288 frames,
+  single condition, no raw movies in the supplement from which
+  longer series could be extracted), searches surfaced nothing
+  further. Per the frozen decision rule: **Arm S primary**.
+  **Arm V not executable**: exhaustive header/full-text inventory of
+  the Varley supplement and paper found no per-bot behaviour metric
+  (no speed/velocity/displacement/trajectory column anywhere;
+  `results.zip` columns are all signal-derived statistics). Arm V
+  was recorded skipped-by-audit, not as a null correlation, and no
+  proxy metric was invented.
+- Task 2 — corpus generation + Gate G0 (`docs/analysis-v5.md`).
+  Frozen attempt order: BETSE at pinned commit
+  `97b2b070e9b4ff8a6b4eecd484c81d3e80c369f7` first (smoke-run the
+  bundled circle config), then the automatic toy fallback on
+  documented failure. Attempted and infeasible, documented: the
+  pinned commit **does not exist upstream** in `betsee/betse`
+  (GitHub API `GET /repos/betsee/betse/commits/97b2b070…` → HTTP 422
+  "No commit found for SHA"; fetch/cat-file fail likewise), so the
+  pinned smoke cannot be run as frozen. Corroborating unpinned-HEAD
+  attempt (BETSE 1.5.1): installed cleanly and the bundled circle
+  config ran headless (41.74 s for a 10-frame simulation), which
+  extrapolates to ~46 h for the frozen 40 × 1,000-frame corpus on
+  this host (~70 min/recording). Unpinned HEAD was not substituted
+  for the pinned commit — that would itself break the freeze. The
+  frozen fallback therefore fired automatically, with no parameter
+  tuning after seeing G0: **toy FitzHugh–Nagumo corpus** in
+  `trace_atlas/synthetic.py` (12×12 = 144 cells, von-Neumann periodic
+  coupling, dt = 0.1, 4,000 steps recorded every 4 → 1,000 frames;
+  control D = 0.15, seeds 1000–1019; blocked D = 0.015, seeds
+  2000–2019; 20 recordings/condition, 40 total; reproducible via
+  `scripts/generate_v5_corpus.py`, manifest in `data/v5-manifest.json`).
+- Task 3 — frozen v4 HMM construction + Gates G-A/G-C: the v4
+  pipeline unchanged (five invariant collective features unsmoothed
+  — with per-recording per-cell z-scoring applied first, since
+  synthetic files store raw voltage — one shared 4-state diagonal-
+  Gaussian HMM trained by EM pooled over all 40 recordings/40,000
+  frames, Viterbi decoding per recording, pooled lag-1 kernel
+  counted within recordings only). Model A converged in 11 iterations
+  (frozen `n_iter` = 200); no degenerate pooled state.
+- Task 4 — Gate G-B fingerprints + Arm V record (below): per-recording
+  fingerprint = HMM occupancy (4) + lag-1 kernel (4×4) from full-model
+  Viterbi labels, distance d = L1(occupancy) + L1(kernel).
+- Task 5 (datasets/UI) was **cancelled** per the plan's
+  no-primary-pass rule, because G-B failed. v5 ships no view.
+
+Leakage disclosure (carried forward): pooled standardisation and
+training of model A include all frames, including the halves later
+used for fingerprints; G-A's refit protocol (model B on pooled
+temporal half-1 only, own standardisation) bounds this, and LORO
+centroids exclude the held-out recording. Features are unsmoothed,
+so no frame averages across the half boundary.
+
+### Gate G0 — pass: generator contrast + implementation validity only
+
+Criterion: pooled per condition (mean over recordings of per-recording
+mean pairwise Pearson correlation of per-cell z-scored traces),
+contrast = |control − blocked| ≥ 0.20.
+
+- Control (D = 0.15): 0.876139 (SD 0.036417); blocked (D = 0.015):
+  0.445208 (SD 0.043357); **contrast 0.430931 ≥ 0.20 — PASS**.
+
+Scope limit: G0 shows the generator produced the planted synchrony
+contrast and the measurement implementation recovers it. Mirroring
+v4's G0 caveat: the synthetic emissions are trivially separable by
+design, so G0 is evidence about generator contrast and
+implementation validity only — it says nothing about whether real
+recordings contain recoverable regimes, and nothing biological
+follows from it.
+
+### Gate G-A — pass (ARI 0.9266 ≥ 0.80)
+
+Criterion: ARI ≥ 0.80 between pooled half-2 frame labellings (n =
+20,000) by model A (fit on all frames) and model B (refit on pooled
+temporal half-1 frames only, n = 20,000, own pooled
+standardisation).
+
+- **ARI 0.9266 ≥ 0.80 — PASS.** Both EM fits converged (model A:
+  11 iterations; model B: 66; frozen `n_iter` = 200, tol = 0.0001);
+  recording errors 0/40.
+
+Reading: against v4's 0.2678 on the short Varley recordings
+(156–288 frames/bot), decoding now reproduces across halves at this
+data scale — data scale/long recordings fix the decoding-stability
+failure that bound v2–v4. This is a statement about the toy corpus
+at 40 × 1,000 frames; it does not transfer to the Varley scale,
+and half-2 occupancy under B still differs from A in state 1/2
+split (5073/2045 vs 2420/5000 in `docs/analysis-v5.md`) even at
+ARI 0.9266.
+
+### Gate G-C — pass at τ = 1, weak evidence only
+
+Criterion: pooled Chapman–Kolmogorov error ‖P(1)² − P(2)‖∞ < 0.15
+on Viterbi sequences; the single pre-declared fallback τ = 2 is
+evaluated once, only if τ = 1 fails.
+
+- τ = 1: CK **0.0058** < 0.15 — **PASS** at the primary lag (pooled
+  lag-1 kernel diagonal 0.9573–0.9749); fallback not triggered, no
+  other τ tried.
+
+Caveat (mandatory, carried from v4): this is weak evidence, not a
+validation of Markovianity. CK on Viterbi-decoded sequences of a
+first-order HMM is easy to satisfy: decoded kernels are sticky by
+construction (high self-transition mass), which makes
+‖P(1)² − P(2)‖ small almost regardless of the true Markovianity of
+the underlying process. G-C is reported, not a primary
+positive-claim gate.
+
+### Gate G-B — FAIL: accuracy leg passes, distance-ratio leg fails by 0.012
+
+Primary criterion (both legs required): leave-one-recording-out
+nearest-centroid accuracy (centroids from training folds only, 19
+recordings/condition per fold) ≥ 0.90 **and** median cross-condition
+fingerprint distance ≥ 2.0× median within-condition split-half
+distance (cross: all 400 control×blocked pairs; within: 40
+per-recording temporal-half distances under fixed model A).
+Denominator 40 recordings, errors 0 (errors count as failures).
+
+| Quantity | Value | Frozen threshold | Leg |
+|---|---|---|---|
+| LORO nearest-centroid accuracy | 1.0000 (40/40) | ≥ 0.9 | **pass** |
+| Median cross-condition distance | 2.5707 (n = 400) | ≥ 2.0 × within | — |
+| Median within-condition split-half distance | 1.2930 (n = 40) | (baseline) | — |
+| Ratio cross/within | **1.9881** | ≥ 2.0 | **fail** |
+
+- **G-B FAILS** on the ratio leg, by a margin of 0.012 (1.9881
+  computed vs 2.0 frozen), reported exactly as computed with no
+  post-hoc tuning. Stated plainly and in full: the accuracy leg
+  passes perfectly (40/40), and the distance-ratio leg fails — so
+  the primary gate fails.
+- Accurate reading: conditions are perfectly separable by
+  nearest-centroid on HMM fingerprints, yet within-condition
+  split-half variability is ~half the cross-condition distance
+  (1.2930 vs 2.5707), failing the frozen 2× reproducibility
+  criterion. Fingerprints classify, but they do not reproduce
+  across halves of the same recording to the frozen standard.
+  Neither softening ("perfect accuracy, so effectively a pass") nor
+  dramatising ("no signal") fits the numbers: perfect LORO
+  separation and a sub-threshold reproducibility ratio are both
+  true, and the second is what the pre-registered primary gate
+  required.
+
+Independent per the plan (G-A/G-C passing upstream does not rescue
+an upstream-failed or primary-failed run): because G-B failed,
+there is no primary positive claim, Task 5 (datasets/UI) was
+cancelled, and G0/G-A/G-C passes do not change that.
+
+### Arm V record and exploratory comparator
+
+- **Arm V: skipped-by-audit, not run** (Task 1 freeze above). It is
+  recorded as not executable — no metric exists — not as a null
+  correlation. No proxy behaviour metric was invented.
+- **Exploratory appendix (cannot overturn):** the v1 band-kernel
+  fingerprint at lag 10 (per-recording pooled tertiles; 3-band
+  occupancy + lag-10 kernel pooled over cells; halves share the
+  full-recording band definition), under the identical LORO /
+  cross-vs-split-half protocol: accuracy 1.0000 (40/40); median
+  cross 0.7738, median within 0.2404, **ratio 3.2193**. It meets both
+  numerical thresholds but is labelled exploratory and **cannot
+  overturn the primary G-B verdict in either direction**; the
+  primary verdict stands as FAIL.
+
+### What this does and does not imply
+
+- It **does** imply that, at the frozen parameters — v4 HMM
+  construction unchanged (4-state diagonal-Gaussian, seed 0), five
+  invariant collective features unsmoothed, τ = 1 with the declared
+  τ = 2 fallback — on a toy FHN corpus with a planted coupling
+  contrast (40 recordings × 1,000 frames × 144 cells): the
+  implementation validates on generator contrast (G0 0.430931),
+  decoding reproduces across halves (G-A ARI 0.9266, vs 0.2678 on
+  Varley at 156–288 frames — scale fixes the reproducibility
+  failure measured there), the weak CK check passes (G-C 0.0058,
+  sticky-kernel caveat), and conditions classify perfectly by
+  nearest-centroid — while fingerprints still do not meet the
+  frozen 2× split-half reproducibility criterion (ratio 1.9881 by
+  0.012). The binding failure has moved upstream-to-downstream:
+  construction/decoding now hold at this scale; fingerprint
+  reproducibility across halves is what fails.
+- It does **not** imply anything about xenobots, BETSE, or real
+  recordings. The executed corpus is a toy FHN generator, not
+  biology: the BETSE path was the frozen first choice, was
+  attempted and documented infeasible (pinned commit absent
+  upstream, HTTP 422; HEAD smoke ~46 h), and the fallback fired
+  automatically. Arm R was never executable (no qualifying real
+  corpus exists in the audited candidates) and Arm V was never
+  executable (no behaviour metric exists in the Varley supplement) —
+  so the real-data questions v2–v4 left open (bot-level signal,
+  behaviour correlation) remain unanswered, not answered negatively.
+  The exploratory lag-10 comparator (ratio 3.2193) changes none of
+  this.
+- What would need to change is therefore open, not settled by this
+  run: a fingerprint construction that reproduces across halves to
+  the frozen 2× standard at this scale, and/or a qualifying real
+  labelled long-recording corpus, and/or BETSE at feasible scale —
+  each as a new pre-registered run with frozen parameters, not
+  post-hoc tuning of this one (e.g. no re-running G-B with a
+  different distance, lag, or threshold to clear 2.0). Until such a
+  run passes its primary gate, collective-state views stay unbuilt
+  and v5 stands as a recorded negative result on a toy-synthetic
+  benchmark.

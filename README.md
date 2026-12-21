@@ -152,6 +152,97 @@ failure upstream of it cannot distinguish those readings. A different
 configuration would be a new pre-registered run, not a post-hoc
 substitution.
 
+## v5 result — negative (Gate G-B fails on distance ratio by 0.012; Gates G0, G-A, G-C pass)
+
+v5 was the pre-registered condition-contrast re-plan after v4:
+audit-first selection of a labelled long-recording corpus, then the
+frozen v4 HMM construction (unchanged) tested for condition recovery
+under known ground truth. Parameters and gates were frozen at commit
+`3f7051c` before the audit computed anything beyond metadata; nothing
+was tuned to pass. Gate G-B fails, so per the plan's no-primary-pass
+rule Task 5 (datasets/UI) was cancelled. This is a recorded negative
+result, not a shipped view. The pooled standardisation/training of
+the full-data model A includes all frames (including halves used for
+fingerprints), with Gate G-A's refit protocol bounding this.
+
+- **Arm decision (audit): Arm S primary; Arm V not executable.** No
+  real candidate met all frozen criteria (bulk time series; ≥2
+  conditions or labels; ≥10 recordings/condition; licence;
+  ≥500 frames/recording): Pai et al. (2026) fails bulk/labels/count/
+  length, Varley et al. (2025) fails labels/count/length (156–288
+  frames, single condition, no raw movies in the supplement), and
+  Zenodo/DataCite/Europe PMC searches surfaced no qualifying corpus
+  ([`docs/analysis-v5-audit.md`](docs/analysis-v5-audit.md)). Arm V
+  is not executable: no per-bot behaviour metric (speed/velocity/
+  displacement/trajectory, file + column + units) exists in the
+  Varley supplement or paper, and none can be derived from it — it
+  was recorded skipped-by-audit, not as a null correlation.
+- **Generator path: toy FHN fallback fired automatically.** The
+  frozen first choice, BETSE at pinned commit
+  `97b2b070e9b4ff8a6b4eecd484c81d3e80c369f7`, could not be run as
+  frozen: that commit does not exist upstream in `betsee/betse`
+  (GitHub API returns HTTP 422, "No commit found for SHA"). A
+  corroborating unpinned-HEAD smoke ran (BETSE 1.5.1) and extrapolated
+  to ~46 h for the frozen 40-recording corpus on this host, so the
+  BETSE path was infeasible either way. Per the frozen fallback order
+  the corpus is therefore the toy FitzHugh–Nagumo generator
+  (12×12 cells, control D = 0.15 vs blocked D = 0.015, 20 recordings
+  per condition × 1,000 frames). **Scope: toy-synthetic benchmark of
+  construction recovery under known ground truth — not BETSE and not
+  biology; neither arm licenses biological claims about xenobots.**
+- **Gate G0 passes — generator contrast + implementation validity
+  only.** Pooled mean pairwise per-cell correlation: control
+  0.876139 vs blocked 0.445208, **contrast 0.430931 ≥ 0.20**. Scope
+  limit (mirroring v4's G0): this shows the generator produced the
+  planted synchrony contrast and the measurement code recovers it —
+  the synthetic emissions are trivially separable by design, so G0
+  says nothing about real recordings.
+- **Gate G-A passes** (half-1-refit decoding agreement, ARI ≥ 0.80
+  required): **ARI 0.9266**. Against v4's 0.2678 on the short Varley
+  recordings, this shows decoding stability at this data scale
+  (40 recordings × 1,000 frames): the long recordings fix what the
+  split-half reproducibility test measures.
+- **Gate G-C passes at τ = 1 — weak evidence only.** CK error
+  ‖P(1)² − P(2)‖∞ = **0.0058** < 0.15, so the single pre-declared
+  τ = 2 fallback was not triggered. Caveat, stated plainly (carried
+  from v4): a CK pass on Viterbi-decoded sequences is weak evidence —
+  HMM-decoded kernels are sticky, which makes ‖P(1)² − P(2)‖ small
+  almost regardless of true Markovianity. G-C is reported, not a
+  primary positive-claim gate.
+- **Gate G-B fails — both legs stated.** PRIMARY: leave-one-
+  recording-out nearest-centroid accuracy **1.0000 (40/40) ≥ 0.90 —
+  pass leg**; median cross-condition fingerprint distance 2.5707 vs
+  median within-condition split-half distance 1.2930, **ratio
+  1.9881 < 2.0 — fail leg**, missing the frozen threshold by 0.012.
+  Both legs required, so G-B fails, reported exactly as computed
+  with no post-hoc tuning. The accurate statement is narrow:
+  conditions are perfectly separable by nearest-centroid on
+  fingerprints, yet within-condition split-half variability is ~half
+  the cross-condition distance, failing the frozen 2× reproducibility
+  criterion. That is neither a pass softened by the perfect accuracy
+  nor a "no signal" reading the accuracy contradicts.
+- **Exploratory comparator (cannot overturn).** A v1 lag-10 band
+  fingerprint under the identical protocol gives LORO accuracy
+  1.0000 and ratio **3.2193** (cross 0.7738 / within 0.2404). It is
+  labelled exploratory in [`docs/analysis-v5.md`](docs/analysis-v5.md)
+  and cannot overturn the primary G-B verdict in either direction.
+- Numbers: [`docs/analysis-v5.md`](docs/analysis-v5.md),
+  [`docs/analysis-v5-audit.md`](docs/analysis-v5-audit.md); plan:
+  [`docs/superpowers/plans/2026-12-21-v5-condition-contrast.md`](docs/superpowers/plans/2026-12-21-v5-condition-contrast.md).
+
+**What this does and does not imply.** It does imply that, on this
+toy corpus at the frozen parameters, the v4 HMM construction passes
+implementation contrast (G0), split-half decoding reproducibility
+(G-A), and the weak CK check (G-C), classifies conditions perfectly
+by nearest-centroid, and still fails the frozen 2× fingerprint
+reproducibility criterion (ratio 1.9881) — so no primary pass, and
+Task 5 UI was cancelled. It does **not** imply anything about
+xenobots or real recordings: the corpus is a toy FHN generator (the
+BETSE path was attempted and infeasible, above), and Arm V/Arm R were
+never executable on the available real data. A different
+configuration would be a new pre-registered run, not a post-hoc
+substitution.
+
 ## What it does
 
 - Renders a Markov kernel as an interactive graph (Sigma.js/WebGL):
@@ -250,11 +341,27 @@ own eq. 8 matrix and eq. 12 formula; the verified Schur value is
   discriminating power. See the v4 section above. Plan:
   [`docs/superpowers/plans/2026-12-21-v4-hmm-temporal.md`](docs/superpowers/plans/2026-12-21-v4-hmm-temporal.md);
   numbers: [`docs/analysis-v4.md`](docs/analysis-v4.md).
-- **v5 (re-plan, pre-registered):** condition-contrast benchmark —
-  audit-first selection of a labelled long-recording corpus (real if
-  one qualifies, else pinned BETSE / verified toy simulator), frozen
-  v4 HMM construction unchanged:
-  [`docs/superpowers/plans/2026-12-21-v5-condition-contrast.md`](docs/superpowers/plans/2026-12-21-v5-condition-contrast.md).
+- ~~**v5 (re-plan, pre-registered):** condition-contrast benchmark~~ —
+  attempted on the toy FHN fallback corpus, **negative result**:
+  audit selected Arm S (no real candidate qualified; Arm V not
+  executable — no behaviour metric exists in the Varley supplement),
+  pinned BETSE commit `97b2b07…` is absent upstream (HTTP 422) and
+  the HEAD smoke extrapolated to ~46 h, so the frozen toy fallback
+  fired automatically. Parameters frozen at commit `3f7051c`,
+  nothing tuned. G0 passes (contrast 0.430931 ≥ 0.20, generator/
+  implementation scope only), G-A passes (ARI 0.9266 ≥ 0.80, vs
+  0.2678 on Varley), G-C passes weakly (CK 0.0058 < 0.15 at τ = 1;
+  sticky decoded kernels). **Gate G-B fails**: LORO accuracy
+  1.0000 (40/40) passes its leg, but the cross/within distance ratio
+  is 1.9881 < 2.0 (medians 2.5707 / 1.2930) — conditions perfectly
+  separable by nearest-centroid, yet within-condition split-half
+  variability is ~half the cross-condition distance, failing the
+  frozen 2× criterion by 0.012. Task 5 UI cancelled (no primary
+  pass). Toy-synthetic scope only — construction recovery, not
+  biology. See the v5 section above. Plan:
+  [`docs/superpowers/plans/2026-12-21-v5-condition-contrast.md`](docs/superpowers/plans/2026-12-21-v5-condition-contrast.md);
+  numbers: [`docs/analysis-v5.md`](docs/analysis-v5.md),
+  [`docs/analysis-v5-audit.md`](docs/analysis-v5-audit.md).
 - **Policy-level view** (Markov over windows) — our labelled extension
   of the Trace Whitepaper; Hoffman's "duration-resolved" variant is
   not public and is not claimed here.
